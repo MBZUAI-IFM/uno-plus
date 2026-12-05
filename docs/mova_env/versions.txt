@@ -1,0 +1,35 @@
+# MoVA 16-node production environment versions
+# captured 2026-10-05T21:46:05Z on fs-mbz-cpu-002 (CPU-only login node, no GPU driver visible)
+# venv: $HOME/envs/xllm-mova ; after: source scripts/env.sh
+
+## python packages
+python 3.12.13 (main, Mar 24 2026, 22:49:22) [Clang 22.1.1 ]
+torch 2.9.0+cu128
+torch.version.cuda 12.8
+torch.version.git 0fabc3ba44823f257e70ce397d989c8de5e362c1
+cudnn 91002
+nccl (torch.cuda.nccl.version()) 2.27.5
+triton 3.5.0
+flash_attn: installed (dist flash-attn==2.8.3)
+flash_attn_3: installed (dist flash-attn-3==3.0.0)
+flash_attn_2_cuda: installed at $HOME/envs/xllm-mova/lib/python3.12/site-packages/flash_attn_2_cuda.cpython-312-x86_64-linux-gnu.so
+transformer_engine: NOT installed
+xllm: installed at <repo>/xllm/__init__.py
+xllm_extension: installed at <repo>/xllm_extension.cpython-312-x86_64-linux-gnu.so
+transformers: installed (dist transformers==4.57.3)
+peft: installed (dist peft==0.17.1)
+accelerate: installed (dist accelerate==1.13.0)
+datasets: installed (dist datasets==4.2.0)
+note: flash_attn / flash_attn_3 presence checked via importlib (kernel import needs a GPU node). Production job 2586246 selected FA3: its log contains 'flash-attn 3 available: ENABLE_FLASH_ATTENTION_3=TRUE'.
+
+## nvcc (after source scripts/env.sh): $HOME/envs/cuda128-home/bin/nvcc
+nvcc: NVIDIA (R) Cuda compiler driver
+Copyright (c) 2005-2025 NVIDIA Corporation
+Built on Fri_Feb_21_20:23:50_PST_2025
+Cuda compilation tools, release 12.8, V12.8.93
+Build cuda_12.8.r12.8/compiler.35583870_0
+
+## gcc: $HOME/envs/toolchain/bin/gcc
+gcc (conda-forge gcc 13.4.0-20) 13.4.0
+## g++: $HOME/envs/toolchain/bin/g++
+g++ (conda-forge gcc 13.4.0-20) 13.4.0

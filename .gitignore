@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.so
+
+# build / run artifacts
+build/
+wandb/
+logs/
+analysis/
+
+# local junk
+coding_samples.txt
+cyclic_noising_mask.png
+push_to_hub.py
+
+# ad-hoc test / sanity scripts (not part of the framework)
+_sanity_idlm_pipeline.py
+smoke_test_idlm.py
+test_cyclic_noising_logic.py
+
+# project-local assistant instructions
+CLAUDE.md
