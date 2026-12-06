@@ -1,31 +1,13 @@
-<h1 align="center">
-  <img src="assets/title.svg" alt="Uno-Plus" height="64">
-</h1>
+<h1 align="center">Uno-Plus</h1>
 
 <p align="center">
 Improved Training Recipes for Diffusion-augmented LLMs
 </p>
 
 <p align="center">
-  <a href="https://lingjiechen2.github.io"><b>Lingjie Chen</b></a><sup>1,2</sup>,
-  <a href="https://sites.google.com/view/chunsanhong">Chunsan Hong</a><sup>1,3</sup>,
-  <a href="http://tonghanghang.org">Hanghang Tong</a><sup>2,*</sup>,
-  <a href="https://hunterhector.github.io">Zhengzhong Liu</a><sup>1,*</sup>,
-  <a href="https://s-sahoo.github.io"><b>Subham Sekhar Sahoo</b></a><sup>1,*</sup>
-</p>
-
-<p align="center">
-  <sup>1</sup>Institute of Foundation Models&nbsp;&nbsp;&nbsp;
-  <sup>2</sup>University of Illinois Urbana-Champaign&nbsp;&nbsp;&nbsp;
-  <sup>3</sup>KAIST
-  <br>
-  <sup>*</sup>Corresponding authors
-</p>
-
-<p align="center">
   <a href="#"><img src="https://img.shields.io/badge/arXiv-TBD-B31B1B.svg" alt="arXiv"></a>
-  <a href="https://s-sahoo.com/uno-plus/"><img src="https://img.shields.io/badge/Project-Page-4B5563.svg" alt="Project Page"></a>
-  <a href="https://huggingface.co/collections/IFM/uno-plus"><img src="https://img.shields.io/badge/Hugging%20Face-Uno--Plus%20Models-FFD21E?logo=huggingface&amp;logoColor=FFD21E" alt="Uno-Plus Models"></a>
+  <a href="#"><img src="https://img.shields.io/badge/Project-Page-4B5563.svg" alt="Project Page"></a>
+  <a href="#"><img src="https://img.shields.io/badge/Hugging%20Face-Uno--Plus%20Models-FFD21E?logo=huggingface&amp;logoColor=000" alt="Uno-Plus Models"></a>
 </p>
 
 ## Overview
@@ -46,7 +28,7 @@ In this repo, we release the code for:
 - **Evaluation**
   - Transparent and easy-to-use evaluation pipelines for generation accuracy and acceptance length (TPF).
 
-We also open-source all [**Uno-Plus**](https://huggingface.co/collections/IFM/uno-plus) trained **K2-series** models. Feel free to try them out for blazing-fast, lossless inference!
+We also open-source all [**Uno-Plus**](#) trained **K2-series** models. Feel free to try them out for blazing-fast, lossless inference!
 
 ## Table of Contents
 
@@ -64,13 +46,13 @@ We also open-source all [**Uno-Plus**](https://huggingface.co/collections/IFM/un
 
 Supported **K2-Horizon** models across dense, MoVA, and MoE architectures:
 
-| Base model | Architecture | Uno-Plus adapter | Recipe |
-|---|---|---|---|
-| [K2-Horizon-0.9B](https://huggingface.co/IFM/K2-Horizon-0.9B) | Dense (Static YaRN) | [K2-Horizon-0.9B-Uno-Plus](https://huggingface.co/IFM/K2-Horizon-0.9B-Uno-Plus) | [`scripts/k2h-0.9b/`](/scripts/k2h-0.9b) |
-| [K2-Horizon-3.7B](https://huggingface.co/IFM/K2-Horizon-3.7B) | Dense | [K2-Horizon-3.7B-Uno-Plus](https://huggingface.co/IFM/K2-Horizon-3.7B-Uno-Plus) | [`scripts/k2h-3.7b/`](/scripts/k2h-3.7b) |
-| [K2-Horizon-7B](https://huggingface.co/IFM/K2-Horizon-7B) | Dense | [K2-Horizon-7B-Uno-Plus](https://huggingface.co/IFM/K2-Horizon-7B-Uno-Plus) | [`scripts/k2h-7b/`](/scripts/k2h-7b) |
-| [K2-Horizon-MoVA-36B-A4B](https://huggingface.co/IFM/K2-Horizon-MoVA-36B-A4B) | MoVA (100 FFN + 64 Value Experts) | [K2-Horizon-MoVA-36B-A4B-Uno-Plus](https://huggingface.co/IFM/K2-Horizon-MoVA-36B-A4B-Uno-Plus) | [`scripts/mova-36b/`](/scripts/mova-36b) |
-| [K2-Horizon-375B-A23B](https://huggingface.co/IFM/K2-Horizon-375B-A23B) | MoE (192 Routed + 1 Shared Expert) | [K2-Horizon-375B-A23B-Uno-Plus](https://huggingface.co/IFM/K2-Horizon-375B-A23B-Uno-Plus) | [`scripts/k2h-375b/`](/scripts/k2h-375b) |
+| Model | Architecture | Recipe |
+|---|---|---|
+| [K2-Horizon-0.9B](#) | Dense (Static YaRN) | [`scripts/k2h-0.9b/`](/scripts/k2h-0.9b) |
+| [K2-Horizon-3.7B](#) | Dense | [`scripts/k2h-3.7b/`](/scripts/k2h-3.7b) |
+| [K2-Horizon-7B](#) | Dense | [`scripts/k2h-7b/`](/scripts/k2h-7b) |
+| [K2-Horizon-MoVA-36B-A4B](#) | MoVA (100 FFN + 64 Value Experts) | [`scripts/mova-36b/`](/scripts/mova-36b) |
+| [K2-Horizon-375B-A23B](#) | MoE (192 Routed + 1 Shared Expert) | [`scripts/k2h-375b/`](/scripts/k2h-375b) |
 
 Each recipe folder in [`scripts/`](/scripts) provides `train.sh`, `serve.sh`, and `eval.sh`.
 
@@ -159,7 +141,7 @@ FlashAttention-3 (Hopper) is optional. Training launchers automatically probe fo
 <details>
 <summary><b>(Optional) Slurm setup</b></summary>
 
-The per-model `train.sh` launchers in [`scripts/`](/scripts) leave cluster-specific routing directives (`--account`, `--partition`, `--qos`) unset so you can pass them directly on the `sbatch` command line. Two scripts carry our cluster's values instead and need them overridden the same way: [`scripts/build_env.sbatch`](/scripts/build_env.sbatch) and [`scripts/mova-36b/train_16node.sbatch`](/scripts/mova-36b/train_16node.sbatch) (command-line flags take precedence over `#SBATCH` lines):
+All training launchers in [`scripts/`](/scripts) intentionally leave cluster-specific routing directives (`--account`, `--partition`, `--qos`) unset so you can pass them directly on the `sbatch` command line:
 
 ```shell
 sbatch \
@@ -175,7 +157,7 @@ sbatch \
 ## Files
 
 ```text
-uno-plus/
+Uno-plus-training/
 ├── scripts/               # Start here. Every launcher, one folder per model.
 │   ├── env.sh             # the environment every launcher sources
 │   ├── build_env.sbatch   # builds that environment
@@ -234,10 +216,7 @@ Additional utilities for domain-filtered rollouts and multi-corpus weight calcul
 > Before launching training, convert the HuggingFace base model into a native **xLLM** checkpoint matching your target tensor-parallel width (see [Export & conversion](#export--conversion)).
 
 Each launcher in [`scripts/`](/scripts) carries one model's full recipe. Set
-the four directories it reads and submit it. The dense launchers read
-`BASE_MODEL_DIR` / `TOKENIZER_PATH` / `DATA_ROOT` / `SAVE_ROOT`; the MoVA and 375B
-launchers read the same four under `MOVA_*` and `K2H_*` names (see
-[`docs/training_launchers.md`](/docs/training_launchers.md)):
+the four directories it reads and submit it:
 
 ```shell
 source scripts/env.sh
@@ -320,8 +299,7 @@ torchrun --nproc_per_node=8 -m xllm.eval \
     --checkpoint_dir /path/to/checkpoint \
     --base_model_dir /path/to/xllm_base \
     --dump_dir /path/to/eval_out \
-    --valid.tasks_root_dir /path/to/eval_tasks \
-    --valid.tasks_str gsm8k,math
+    --valid.tasks_str gsm8k,math500
 ```
 
 ### 2. Served benchmark evaluation (`SGLang`)
@@ -344,8 +322,7 @@ See [`evaluation/README.md`](/evaluation/README.md) for custom server configurat
 ```bibtex
 @misc{unoplus2026,
       title={Uno-Plus: Improved Training Recipes for Diffusion-augmented LLMs},
-      author={Lingjie Chen and Chunsan Hong and Hanghang Tong and Zhengzhong Liu and Subham Sekhar Sahoo},
       year={2026},
-      howpublished={\url{https://github.com/MBZUAI-IFM/uno-plus}},
+      howpublished={\url{https://github.com/lingjiechen2/Uno-plus-training}},
 }
 ```

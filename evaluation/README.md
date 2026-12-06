@@ -33,9 +33,8 @@ scripts/<model>/eval.env one config per model: server and client flags
 `evaluation/client.py` is a **pull-style dispatcher**, not a
 batching implementation — continuous batching happens inside SGLang. All
 benchmarks go into one shared queue; every server that registers gets
-`NANO_SGLANG_MAX_CONCURRENCY` worker threads (16 per server under `eval.sh`, set
-from `PER_SERVER`; the client's own default is 64) that each pull the next job and
-POST it. Three consequences:
+`NANO_SGLANG_MAX_CONCURRENCY` worker threads (default 64) that each pull the
+next job and POST it. Three consequences:
 
 - **Servers balance themselves.** One with free slots pulls more. No scheduler.
 - **Servers may join mid-run.** `discover_urls()` rescans a registry directory,
@@ -68,7 +67,7 @@ server over HTTP and cannot read DCP checkpoints. For those, use `python -m xllm
 Sampling is `temperature 1.0`, `top_p 0.95`, `top_k 0`. That is the evaluation
 protocol, not greedy; the bit-exact parity claim holds under greedy only.
 
-`UNO_EVAL_ROOT` defaults to `${TMPDIR:-/tmp}/uno-eval`. Point it at shared storage for real runs
+`UNO_EVAL_ROOT` defaults to `$TMPDIR`. Point it at shared storage for real runs
 — never at `$HOME`.
 
 ## Speed
@@ -78,11 +77,11 @@ not vendored here because its core is a patch, `specdec_bench_harness.diff`,
 against a third-party harness that is not in this repo: the files alone do not
 run.
 
-Keeping the two apart is also the honest thing to do. Accepted length depends
-strongly on the data, so the same adapter can show a clear speedup on one set and
-none on another: SPEED-Bench is novel continuation, retrieval and code
-completion, with no math, and is much harder to draft than GSM8K-style
-reasoning. Putting both in one table would mislead.
+Keeping the two apart is also the honest thing to do. On one K2 checkpoint at
+block 8, the same adapter scored an accepted length of 6.0 on GSM8K and 3.68 on
+SPEED-Bench — a 1.56x speedup against a 0.90x slowdown. The gap is the data, not
+the model: SPEED-Bench is novel continuation, retrieval and code completion,
+with no math. Putting both in one table would mislead.
 
 ## Attribution
 

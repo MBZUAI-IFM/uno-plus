@@ -15,16 +15,13 @@
 #   * The login/compute images ship gcc without a C++ frontend (no cc1plus),
 #     so a conda-forge gxx must be first on PATH for nvcc to work.
 
-# Usage (from the repo root; pass site account/QoS on the command line if they differ):
-#   sbatch scripts/build_env.sbatch
+# Usage (from the repo root; pass your site account / partition / QoS on the command line):
+#   sbatch --account=... --partition=... scripts/build_env.sbatch
 # Compiling needs no GPU, so this runs on a CPU node; the doctor's flash-attn
 # kernel checks are skipped there. Run `bash scripts/env.sh --doctor` on a
 # GPU node afterwards to check them.
 # Override MOVA_HOME / MOVA_ENV_DIR / ... (see scripts/env.sh) to build somewhere else.
 #SBATCH --job-name=mova-env-build
-#SBATCH --partition=cpuonly
-#SBATCH --account=arch
-#SBATCH --qos=cpuonly
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=32

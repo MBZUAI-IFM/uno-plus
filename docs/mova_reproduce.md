@@ -29,7 +29,7 @@ last job 2586246) is pinned by three things: code, launcher, environment.
   `MOVA_STEPS=9375`, dump freq 36, NCCL timeout 1800 s.
 - The launcher now also turns on the trainer speedups by default (`PROD_FAST=1`: grouped
   GEMMs, frozen-weight FSDP units, faster checkpoints, `LAYERWISE_SKIP_INTERVAL=2`; about 2x
-  faster per step, 10.87 -> 5.51 s/step). The 9375-step run did not have them; submit with `PROD_FAST=0` to reproduce its
+  step time). The 9375-step run did not have them; submit with `PROD_FAST=0` to reproduce its
   settings exactly.
 
 ## Inputs (as set in `scripts/mova-36b/train_16node.sbatch`, `H=${PROD_HOME:-$HOME}`)
@@ -52,7 +52,7 @@ Entity/project default to `mbzuai-llm` / `dllms`.
   conda prefixes `envs/cuda128` (nvcc 12.8.93), `envs/toolchain` (gcc/g++ 13.4.0)
   and the `envs/cuda128-home` CUDA_HOME shim, all wired up by `mova_build/env.sh` (in-repo version: `scripts/env.sh`).
 - Rebuild with `scripts/build_env.sbatch` (torch 2.9.0+cu128, triton 3.5.0, flash-attn 2.8.3,
-  then `uv pip install -e .` of this checkout, which builds `xllm_extension`
+  then `uv pip install -e .` of the duo3 checkout, which builds `xllm_extension`
   with its bundled TransformerEngine). Then pin to `docs/mova_env/pip-freeze.txt`
   (`uv pip install --python envs/xllm-mova/bin/python -r docs/mova_env/pip-freeze.txt`,
   skipping the `-e` and `flash-attn-3 @ file://` lines).

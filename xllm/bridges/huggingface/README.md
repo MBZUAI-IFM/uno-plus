@@ -50,7 +50,7 @@ srun python -u xllm/bridges/huggingface/get_xllm_logprobs.py  \
   --tokenizer_dir=$TOKENIZER \
   --model_parallel_size=8
 ```
-* Make sure to update paths of `XLLM_DIR` & `TOKENIZER`.
+* Make sure to update paths of `XLLM_CKPT` & `TOKENIZER`.
 
 #### Print HuggingFace Logprobs
 ```

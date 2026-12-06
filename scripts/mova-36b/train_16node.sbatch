@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # PRODUCTION RUN — MoVA-36B block-diffusion LoRA, 16 nodes.
 #
-# Every setting here is one that has been MEASURED, not chosen; the evidence
-# behind each is listed below.
+# Every setting here is one that has been MEASURED, not chosen. See
+# mova_build/README.md sections 11-17 for the evidence behind each.
 #
 # CONFIG Provenance:
 #   16 nodes            BUG 1: 16-node dump AND resume both pass (job 2580073,
@@ -33,10 +33,8 @@
 # relaunching with MOVA_RESUME=true picks up the latest checkpoint. That is the
 # intended recovery path if the allocation is preempted.
 #
+# Pass your site account / partition / QoS on the sbatch command line.
 #SBATCH --job-name=mova-train-16node
-#SBATCH --partition=main
-#SBATCH --account=arch
-#SBATCH --qos=arch
 #SBATCH --nodes=16
 #SBATCH --ntasks-per-node=8
 #SBATCH --gpus-per-node=8
@@ -111,7 +109,7 @@ say "until_step=$MOVA_RUN_UNTIL_STEP resume=$MOVA_RESUME dump_freq=$MOVA_DUMP_FR
 mkdir -p "$MOVA_SAVE_DIR"
 
 # Trap the stall case: if the trainer goes silent with idle GPUs, do not sit here
-# burning 16 nodes.
+# burning 16 nodes. mova_build/jobwatch.sh documents the signature.
 "$PY" - <<'PY'
 import torch
 print(f"  torch {torch.__version__}  cuda {torch.version.cuda}  devices {torch.cuda.device_count()}")

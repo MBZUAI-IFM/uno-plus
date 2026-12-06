@@ -6,11 +6,9 @@ routing outside the script: pass `--partition`, `--account`, and `--qos` at
 
 Every trainer parses `TrainerConf` from dot-syntax flags, where the prefix is
 the config group: `--model.*` is the architecture and the adapter,
-`--blockdiff.*` the block-diffusion training process. The `--blockdiff.*`
-fields the launchers use are defined per trainer: `BBQXLLMBlockDiffConf` in
-`xllm/training/dense.py` (dense) and `MoVAXLLMBlockDiffConf` in
-`xllm/training/mova.py` (MoVA and 375B). A launcher sets these for you; the
-table at the bottom of this page lists the ones worth changing.
+`--blockdiff.*` the block-diffusion training process (`BlockDiffConf` in
+`xllm/config.py`). A launcher sets these for you; the table at the bottom of
+this page lists the ones worth changing.
 
 ## MoVA OpenThoughts
 
@@ -78,8 +76,8 @@ TP width; see `xllm/bridges/k2h375b/convert_hf_k2h375b_to_xllm.py`.
 | `--blockdiff.block_size_choices 2,4,8` + `--blockdiff.block_size_schedule staged` | Progressive block-size curriculum (`2 -> 4 -> 8`) |
 | `--blockdiff.reset_optimizer_each_stage` | Resets Adam moments at each curriculum stage boundary |
 | `--blockdiff.tv_loss_weight` | Weight on the full-vocabulary total-variation (TV) distillation loss |
-| `--blockdiff.router_kl_weight` | MoE/MoVA router distillation weight (`KL(clean \|\| draft)` prior to top-k; `0` = off). MoVA/375B trainer only |
-| `--blockdiff.draft_window N` | Restricts noisy draft queries to attend at most `N` clean positions back (`0` = full). MoVA/375B trainer only |
+| `--blockdiff.router_kl_weight` | MoE/MoVA router distillation weight (`KL(clean \|\| draft)` prior to top-k; `0` = off) |
+| `--blockdiff.draft_window N` | Restricts noisy draft queries to attend at most `N` clean positions back (`0` = full) |
 
 **Draft cost** — these shrink the adapter, so every draft forward is cheaper
 when the model is served:
