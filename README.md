@@ -6,7 +6,7 @@ Improved Training Recipes for Diffusion-augmented LLMs
 
 <p align="center">
   <a href="#"><img src="https://img.shields.io/badge/arXiv-TBD-B31B1B.svg" alt="arXiv"></a>
-  <a href="#"><img src="https://img.shields.io/badge/Project-Page-4B5563.svg" alt="Project Page"></a>
+  <a href="https://s-sahoo.com/uno-plus/"><img src="https://img.shields.io/badge/Project-Page-4B5563.svg" alt="Project Page"></a>
   <a href="https://huggingface.co/collections/IFM/uno-plus"><img src="https://img.shields.io/badge/Hugging%20Face-Uno--Plus%20Models-FFD21E?logo=huggingface&amp;logoColor=000" alt="Uno-Plus Models"></a>
 </p>
 
