@@ -31,7 +31,7 @@ Improved Training Recipes for Diffusion-augmented LLMs
 ## Overview
 
 We introduce `Uno-Plus`, scaling lossless diffusion speculative decoding across dense and MoE models along two complementary directions:
-- **Acceptance Length Improvement**: A lightweight sequential module and confidence head trained with self-generated rollouts.
+- **Acceptance Length Improvement**: A lightweight causal head and confidence head trained with self-generated rollouts.
 - **Draft Overhead Reduction**: Skip-layer LoRA and asymmetric draft-only INT4 quantization.
 
 Together, these designs deliver **stable acceleration and state-of-the-art speedups** across context lengths and serving concurrencies.
