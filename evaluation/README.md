@@ -78,11 +78,11 @@ not vendored here because its core is a patch, `specdec_bench_harness.diff`,
 against a third-party harness that is not in this repo: the files alone do not
 run.
 
-Keeping the two apart is also the honest thing to do. On one K2 checkpoint at
-block 8, the same adapter scored an accepted length of 6.0 on GSM8K and 3.68 on
-SPEED-Bench — a 1.56x speedup against a 0.90x slowdown. The gap is the data, not
-the model: SPEED-Bench is novel continuation, retrieval and code completion,
-with no math. Putting both in one table would mislead.
+Keeping the two apart is also the honest thing to do. Accepted length depends
+strongly on the data, so the same adapter can show a clear speedup on one set and
+none on another: SPEED-Bench is novel continuation, retrieval and code
+completion, with no math, and is much harder to draft than GSM8K-style
+reasoning. Putting both in one table would mislead.
 
 ## Attribution
 
