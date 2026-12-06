@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # PRODUCTION RUN — MoVA-36B block-diffusion LoRA, 16 nodes.
 #
-# Every setting here is one that has been MEASURED, not chosen. See
-# mova_build/README.md sections 11-17 for the evidence behind each.
+# Every setting here is one that has been MEASURED, not chosen; the evidence
+# behind each is listed below.
 #
 # CONFIG Provenance:
 #   16 nodes            BUG 1: 16-node dump AND resume both pass (job 2580073,
@@ -109,7 +109,7 @@ say "until_step=$MOVA_RUN_UNTIL_STEP resume=$MOVA_RESUME dump_freq=$MOVA_DUMP_FR
 mkdir -p "$MOVA_SAVE_DIR"
 
 # Trap the stall case: if the trainer goes silent with idle GPUs, do not sit here
-# burning 16 nodes. mova_build/jobwatch.sh documents the signature.
+# burning 16 nodes.
 "$PY" - <<'PY'
 import torch
 print(f"  torch {torch.__version__}  cuda {torch.version.cuda}  devices {torch.cuda.device_count()}")
