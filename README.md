@@ -1,4 +1,9 @@
-<h1 align="center">Uno-Plus</h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/title-dark.svg">
+    <img src="assets/title-light.svg" alt="Uno-Plus" height="64">
+  </picture>
+</h1>
 
 <p align="center">
 Improved Training Recipes for Diffusion-augmented LLMs
