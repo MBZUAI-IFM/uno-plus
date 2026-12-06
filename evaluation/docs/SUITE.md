@@ -56,13 +56,13 @@ Derived from nano-vllm-uno (Apache-2.0, `drproduck/nano-vllm-uno`, branch `uno-e
 commit `e33fa62`):
 
 - `evaluation/graders/` — benchmark registry, prompt/budget logic and graders, copied with only the
-  import prefix changed. Includes a vendored copy of Google's IFEval checker in `eval/ifeval_lib/`.
+  import prefix changed. Google's IFEval checker is vendored alongside in `evaluation/ifeval_lib/`.
 - `evaluation/suite.py` — suite preparation and result helpers, extracted from nano's
   `pull_suite.py` without its engine and worker code.
 - `evaluation/client.py` — the SGLang OpenAI-server client, imports rewired.
-- `tests/test_client.py` — nano's test, rewired.
+- `evaluation/tests/test_client.py` — nano's test, rewired.
 
-Everything under `scoring/` and `scripts/eval/`, and every `eval.env`, is ours. One grading change from nano: MBPP is scored only on
+Everything under `evaluation/scoring/` and `scripts/eval/`, and every `eval.env`, is ours. One grading change from nano: MBPP is scored only on
 the text after `</think>`, as HumanEval already was.
 
 ## Layout
@@ -70,11 +70,11 @@ the text after `</think>`, as HumanEval already was.
 | path | what |
 |---|---|
 | `evaluation/graders/` | the graders: math_verify, code/LCB execution, IFEval, multiple choice, LLM judge |
-| `evaluation/suite.py`, `client.py` | suite preparation and the server client |
-| `scoring/` | the analysis/table scripts |
+| `evaluation/suite.py`, `evaluation/client.py` | suite preparation and the server client |
+| `evaluation/scoring/` | the analysis/table scripts |
 | `scripts/eval/` | launcher, Slurm jobs and grading |
 | `scripts/<model>/eval.env` | one file per evaluated setting: model, adapter, engine repo, server and client flags |
-| `tests/` | unit tests (pull runner, official stats, resume, manifest, server discovery) |
+| `evaluation/tests/` | unit tests (pull runner, official stats, resume, manifest, server discovery) |
 
 ## Paths
 

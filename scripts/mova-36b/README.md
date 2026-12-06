@@ -27,10 +27,14 @@ bash   scripts/mova-36b/train_router_kl.sh    # with router-KL
 sbatch scripts/mova-36b/train_16node.sbatch   # the production wrapper
 ```
 
-Set the base-model, tokenizer, data and save directories as environment
-variables before submitting; the launcher lists them in its header. Add
-`--partition` / `--account` / `--qos` at `sbatch` time if your cluster needs
-them — the launchers leave site routing unset.
+For `train.sh` and `train_router_kl.sh`, set `MOVA_BASE_MODEL_DIR`,
+`MOVA_TOKENIZER_DIR`, `MOVA_DATA_DIR` and `MOVA_SAVE_DIR` before submitting, and
+add `--partition` / `--account` / `--qos` at `sbatch` time if your cluster needs
+them — those launchers leave site routing unset. `train_16node.sbatch` is
+different: it reads its directories from fixed locations under
+`H=${PROD_HOME:-$HOME}` (save dir overridable with `PROD_DIR`) and carries our
+cluster's partition, account and QoS, which you override on the `sbatch` command
+line. See [docs/mova_reproduce.md](../../docs/mova_reproduce.md).
 
 ## Serve
 

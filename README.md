@@ -146,7 +146,7 @@ FlashAttention-3 (Hopper) is optional. Training launchers automatically probe fo
 <details>
 <summary><b>(Optional) Slurm setup</b></summary>
 
-All training launchers in [`scripts/`](/scripts) intentionally leave cluster-specific routing directives (`--account`, `--partition`, `--qos`) unset so you can pass them directly on the `sbatch` command line:
+The per-model `train.sh` launchers in [`scripts/`](/scripts) leave cluster-specific routing directives (`--account`, `--partition`, `--qos`) unset so you can pass them directly on the `sbatch` command line. Two scripts carry our cluster's values instead and need them overridden the same way: [`scripts/build_env.sbatch`](/scripts/build_env.sbatch) and [`scripts/mova-36b/train_16node.sbatch`](/scripts/mova-36b/train_16node.sbatch) (command-line flags take precedence over `#SBATCH` lines):
 
 ```shell
 sbatch \
@@ -221,7 +221,10 @@ Additional utilities for domain-filtered rollouts and multi-corpus weight calcul
 > Before launching training, convert the HuggingFace base model into a native **xLLM** checkpoint matching your target tensor-parallel width (see [Export & conversion](#export--conversion)).
 
 Each launcher in [`scripts/`](/scripts) carries one model's full recipe. Set
-the four directories it reads and submit it:
+the four directories it reads and submit it. The dense launchers read
+`BASE_MODEL_DIR` / `TOKENIZER_PATH` / `DATA_ROOT` / `SAVE_ROOT`; the MoVA and 375B
+launchers read the same four under `MOVA_*` and `K2H_*` names (see
+[`docs/training_launchers.md`](/docs/training_launchers.md)):
 
 ```shell
 source scripts/env.sh
@@ -304,7 +307,8 @@ torchrun --nproc_per_node=8 -m xllm.eval \
     --checkpoint_dir /path/to/checkpoint \
     --base_model_dir /path/to/xllm_base \
     --dump_dir /path/to/eval_out \
-    --valid.tasks_str gsm8k,math500
+    --valid.tasks_root_dir /path/to/eval_tasks \
+    --valid.tasks_str gsm8k,math
 ```
 
 ### 2. Served benchmark evaluation (`SGLang`)

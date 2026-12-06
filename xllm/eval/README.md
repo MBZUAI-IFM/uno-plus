@@ -1,6 +1,6 @@
 # Evaluation Task Notes
 
-This project uses a predefined list of evaluation tasks for LLM benchmarking. The following tasks are enabled by default:
+`python -m xllm.eval` runs the tasks named in `--valid.tasks_str` (empty by default, so always pass it), reading each task's data from `--valid.tasks_root_dir/<task>`. A typical full list:
 
 ```bash
 tasks="boolq,hellaswag,nq,piqa,siqa,winogrande_1.1,obqa,arc_easy,arc_challenge,race_middle,race_high,copa,mmlu,arabic_mmlu,tqa,gsm8k,bbh,drop,mmlu_pro,human_eval,mbpp"
@@ -14,7 +14,9 @@ These tasks cover a wide range of abilities, including:
 
 - Knowledge / QA: nq, obqa, mmlu, arabic_mmlu, tqa
 
-- Mathematical reasoning: gsm8k, bbh
+- Mathematical reasoning: gsm8k
+
+- Multi-step reasoning: bbh
 
 - Code generation: human_eval, mbpp
 
@@ -46,8 +48,8 @@ For code generation tasks, you can use pass@k instead of standard greedy evaluat
 
 human_eval, mbpp
 
-The recommended setting is:
+Request it through the task name, e.g. `k=5`:
 
 ```bash
-human_eval_k = 5
+--valid.tasks_str human_eval_k=5,mbpp_k=5
 ```

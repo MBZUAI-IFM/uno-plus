@@ -33,8 +33,9 @@ scripts/<model>/eval.env one config per model: server and client flags
 `evaluation/client.py` is a **pull-style dispatcher**, not a
 batching implementation — continuous batching happens inside SGLang. All
 benchmarks go into one shared queue; every server that registers gets
-`NANO_SGLANG_MAX_CONCURRENCY` worker threads (default 64) that each pull the
-next job and POST it. Three consequences:
+`NANO_SGLANG_MAX_CONCURRENCY` worker threads (16 per server under `eval.sh`, set
+from `PER_SERVER`; the client's own default is 64) that each pull the next job and
+POST it. Three consequences:
 
 - **Servers balance themselves.** One with free slots pulls more. No scheduler.
 - **Servers may join mid-run.** `discover_urls()` rescans a registry directory,
@@ -67,7 +68,7 @@ server over HTTP and cannot read DCP checkpoints. For those, use `python -m xllm
 Sampling is `temperature 1.0`, `top_p 0.95`, `top_k 0`. That is the evaluation
 protocol, not greedy; the bit-exact parity claim holds under greedy only.
 
-`UNO_EVAL_ROOT` defaults to `$TMPDIR`. Point it at shared storage for real runs
+`UNO_EVAL_ROOT` defaults to `${TMPDIR:-/tmp}/uno-eval`. Point it at shared storage for real runs
 — never at `$HOME`.
 
 ## Speed
