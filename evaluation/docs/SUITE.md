@@ -124,5 +124,5 @@ from the active Python environment, which must match the pins in
 A result is only reproducible as a triple. Record all three:
 
     engine   sglang @ <commit>
-    eval     Uno-plus-training @ <commit>
+    eval     uno-plus @ <commit>
     data     data/

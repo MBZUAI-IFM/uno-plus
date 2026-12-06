@@ -7,7 +7,7 @@ Improved Training Recipes for Diffusion-augmented LLMs
 <p align="center">
   <a href="#"><img src="https://img.shields.io/badge/arXiv-TBD-B31B1B.svg" alt="arXiv"></a>
   <a href="#"><img src="https://img.shields.io/badge/Project-Page-4B5563.svg" alt="Project Page"></a>
-  <a href="#"><img src="https://img.shields.io/badge/Hugging%20Face-Uno--Plus%20Models-FFD21E?logo=huggingface&amp;logoColor=000" alt="Uno-Plus Models"></a>
+  <a href="https://huggingface.co/collections/IFM/uno-plus"><img src="https://img.shields.io/badge/Hugging%20Face-Uno--Plus%20Models-FFD21E?logo=huggingface&amp;logoColor=000" alt="Uno-Plus Models"></a>
 </p>
 
 ## Overview
@@ -28,7 +28,7 @@ In this repo, we release the code for:
 - **Evaluation**
   - Transparent and easy-to-use evaluation pipelines for generation accuracy and acceptance length (TPF).
 
-We also open-source all [**Uno-Plus**](#) trained **K2-series** models. Feel free to try them out for blazing-fast, lossless inference!
+We also open-source all [**Uno-Plus**](https://huggingface.co/collections/IFM/uno-plus) trained **K2-series** models. Feel free to try them out for blazing-fast, lossless inference!
 
 ## Table of Contents
 
@@ -46,13 +46,13 @@ We also open-source all [**Uno-Plus**](#) trained **K2-series** models. Feel fre
 
 Supported **K2-Horizon** models across dense, MoVA, and MoE architectures:
 
-| Model | Architecture | Recipe |
-|---|---|---|
-| [K2-Horizon-0.9B](#) | Dense (Static YaRN) | [`scripts/k2h-0.9b/`](/scripts/k2h-0.9b) |
-| [K2-Horizon-3.7B](#) | Dense | [`scripts/k2h-3.7b/`](/scripts/k2h-3.7b) |
-| [K2-Horizon-7B](#) | Dense | [`scripts/k2h-7b/`](/scripts/k2h-7b) |
-| [K2-Horizon-MoVA-36B-A4B](#) | MoVA (100 FFN + 64 Value Experts) | [`scripts/mova-36b/`](/scripts/mova-36b) |
-| [K2-Horizon-375B-A23B](#) | MoE (192 Routed + 1 Shared Expert) | [`scripts/k2h-375b/`](/scripts/k2h-375b) |
+| Base model | Architecture | Uno-Plus adapter | Recipe |
+|---|---|---|---|
+| [K2-Horizon-0.9B](https://huggingface.co/IFM/K2-Horizon-0.9B) | Dense (Static YaRN) | [K2-Horizon-0.9B-Uno-Plus](https://huggingface.co/IFM/K2-Horizon-0.9B-Uno-Plus) | [`scripts/k2h-0.9b/`](/scripts/k2h-0.9b) |
+| [K2-Horizon-3.7B](https://huggingface.co/IFM/K2-Horizon-3.7B) | Dense | [K2-Horizon-3.7B-Uno-Plus](https://huggingface.co/IFM/K2-Horizon-3.7B-Uno-Plus) | [`scripts/k2h-3.7b/`](/scripts/k2h-3.7b) |
+| [K2-Horizon-7B](https://huggingface.co/IFM/K2-Horizon-7B) | Dense | [K2-Horizon-7B-Uno-Plus](https://huggingface.co/IFM/K2-Horizon-7B-Uno-Plus) | [`scripts/k2h-7b/`](/scripts/k2h-7b) |
+| [K2-Horizon-MoVA-36B-A4B](https://huggingface.co/IFM/K2-Horizon-MoVA-36B-A4B) | MoVA (100 FFN + 64 Value Experts) | [K2-Horizon-MoVA-36B-A4B-Uno-Plus](https://huggingface.co/IFM/K2-Horizon-MoVA-36B-A4B-Uno-Plus) | [`scripts/mova-36b/`](/scripts/mova-36b) |
+| [K2-Horizon-375B-A23B](https://huggingface.co/IFM/K2-Horizon-375B-A23B) | MoE (192 Routed + 1 Shared Expert) | [K2-Horizon-375B-A23B-Uno-Plus](https://huggingface.co/IFM/K2-Horizon-375B-A23B-Uno-Plus) | [`scripts/k2h-375b/`](/scripts/k2h-375b) |
 
 Each recipe folder in [`scripts/`](/scripts) provides `train.sh`, `serve.sh`, and `eval.sh`.
 
@@ -157,7 +157,7 @@ sbatch \
 ## Files
 
 ```text
-Uno-plus-training/
+uno-plus/
 ├── scripts/               # Start here. Every launcher, one folder per model.
 │   ├── env.sh             # the environment every launcher sources
 │   ├── build_env.sbatch   # builds that environment
@@ -323,6 +323,6 @@ See [`evaluation/README.md`](/evaluation/README.md) for custom server configurat
 @misc{unoplus2026,
       title={Uno-Plus: Improved Training Recipes for Diffusion-augmented LLMs},
       year={2026},
-      howpublished={\url{https://github.com/lingjiechen2/Uno-plus-training}},
+      howpublished={\url{https://github.com/MBZUAI-IFM/uno-plus}},
 }
 ```
