@@ -9,15 +9,17 @@ Improved Training Recipes for Diffusion-augmented LLMs
 <p align="center">
   <a href="https://lingjiechen2.github.io"><b>Lingjie Chen</b></a><sup>1,2</sup>,
   <a href="https://sites.google.com/view/chunsanhong">Chunsan Hong</a><sup>1,3</sup>,
-  <a href="https://hunterhector.github.io">Zhengzhong Liu</a><sup>1</sup>,
-  <a href="http://tonghanghang.org">Hanghang Tong</a><sup>2</sup>,
-  <a href="https://s-sahoo.github.io"><b>Subham Sekhar Sahoo</b></a><sup>1</sup>
+  <a href="http://tonghanghang.org">Hanghang Tong</a><sup>2,*</sup>,
+  <a href="https://hunterhector.github.io">Zhengzhong Liu</a><sup>1,*</sup>,
+  <a href="https://s-sahoo.github.io"><b>Subham Sekhar Sahoo</b></a><sup>1,*</sup>
 </p>
 
 <p align="center">
   <sup>1</sup>Institute of Foundation Models&nbsp;&nbsp;&nbsp;
   <sup>2</sup>University of Illinois Urbana-Champaign&nbsp;&nbsp;&nbsp;
   <sup>3</sup>KAIST
+  <br>
+  <sup>*</sup>Corresponding authors
 </p>
 
 <p align="center">
@@ -342,7 +344,7 @@ See [`evaluation/README.md`](/evaluation/README.md) for custom server configurat
 ```bibtex
 @misc{unoplus2026,
       title={Uno-Plus: Improved Training Recipes for Diffusion-augmented LLMs},
-      author={Lingjie Chen and Chunsan Hong and Zhengzhong Liu and Hanghang Tong and Subham Sekhar Sahoo},
+      author={Lingjie Chen and Chunsan Hong and Hanghang Tong and Zhengzhong Liu and Subham Sekhar Sahoo},
       year={2026},
       howpublished={\url{https://github.com/MBZUAI-IFM/uno-plus}},
 }
