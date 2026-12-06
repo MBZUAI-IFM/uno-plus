@@ -14,7 +14,7 @@ from xllm.checkpointing import get_checkpoint_dir
 from xllm.data.tokenizer import Tokenizer
 from xllm.utils import mkdir, get_inference_dtype
 from .runner import run_all_evals
-from eval import EvalConf, main as eval_fn
+from .main import EvalConf, main as eval_fn
 
 logger = getLogger()
 

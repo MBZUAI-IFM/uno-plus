@@ -12,7 +12,7 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-from trainers.mova import train_mova_xllm_lora_sharded_multispan as multi
+import xllm.training.mova as multi
 import xllm.lora_sharded as lora_sharded
 import xllm.modules.multihead_attention as attention_module
 from xllm.data.iterator.mova_arrow import MoVAArrowIterator
@@ -65,10 +65,10 @@ class MoVAAttentionTests(unittest.TestCase):
         total_len, split_len = 512, 256
         prompt = torch.zeros(len(lengths), dtype=torch.long)
         answer = torch.tensor(lengths)
-        full_mask = multi.base.build_block_diff_mask(
+        full_mask = multi.build_block_diff_mask(
             prompt, answer, 8, total_len, len(lengths), torch.device("cpu")
         )
-        noisy_mask = multi.base.build_block_diff_mask(
+        noisy_mask = multi.build_block_diff_mask(
             prompt, answer, 8, total_len, len(lengths), torch.device("cpu"),
             q_len=split_len,
         )

@@ -7,7 +7,7 @@ must reproduce the dense reference rule exactly, for W=0 (original rule) and W>0
 import pytest
 import torch
 
-from trainers.mova import train_mova_xllm_lora_sharded as base
+import xllm.training.mova as base
 
 
 def _original_dense(prompt_lens, answer_lens, block_size, total_len):

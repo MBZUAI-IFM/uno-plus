@@ -7,7 +7,7 @@ from torch import nn
 from torch.utils.checkpoint import checkpoint
 
 import xllm.modules.moe.router as routing
-from trainers.mova.train_mova_xllm_lora_sharded import freeze_teacher_router_bias
+from xllm.training.mova import freeze_teacher_router_bias
 
 
 @pytest.fixture

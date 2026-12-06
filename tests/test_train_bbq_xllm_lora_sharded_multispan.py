@@ -2,8 +2,8 @@ from types import SimpleNamespace
 
 import torch
 
-from trainers.dense import train_bbq_xllm_lora_sharded as base
-from trainers.dense.train_bbq_xllm_lora_sharded_multispan import (
+import xllm.training.dense as base
+from xllm.training.dense import (
     build_full_sequence_multispan_batch,
 )
 

@@ -5,7 +5,7 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 
-from trainers.dense import train_bbq_xllm_lora_sharded as trainer
+import xllm.training.dense as trainer
 
 
 class _TinyOutput(nn.Module):
@@ -244,7 +244,7 @@ def test_rectifier_requires_base_teacher(monkeypatch):
         trainer.compute_block_diffusion_loss(cfg, model, tokenizer, x, y)
 
 
-def test_rectifier_allows_compact_tail_answer(monkeypatch):
+def test_rectifier_allows_tail_answer(monkeypatch):
     _patch_trainer_for_tiny_model(monkeypatch)
     cfg = _cfg(kl_teacher_base_model=True)
     model = _TinyModel()
@@ -261,7 +261,8 @@ def test_rectifier_allows_compact_tail_answer(monkeypatch):
     assert model.rectifier.weight.grad.abs() > 0
 
 
-def test_rectifier_rejects_compact_non_tail_answer(monkeypatch):
+def test_rectifier_allows_non_tail_answer(monkeypatch):
+    # The multi-span layout supervises any labelled span, not only a tail answer.
     _patch_trainer_for_tiny_model(monkeypatch)
     cfg = _cfg(kl_teacher_base_model=True)
     model = _TinyModel()
@@ -270,5 +271,9 @@ def test_rectifier_rejects_compact_non_tail_answer(monkeypatch):
     x = torch.tensor([[10, 11, 20, 21, 30, 31]])
     y = torch.tensor([[-100, -100, 20, 21, -100, -100]])
 
-    with pytest.raises(ValueError, match="supervised span to end"):
-        trainer.compute_block_diffusion_loss(cfg, model, tokenizer, x, y)
+    loss, metrics = trainer.compute_block_diffusion_loss(cfg, model, tokenizer, x, y)
+    loss.backward()
+
+    assert metrics["tv_loss"] > 0
+    assert model.rectifier.weight.grad is not None
+    assert model.rectifier.weight.grad.abs() > 0

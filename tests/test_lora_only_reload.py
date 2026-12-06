@@ -106,7 +106,7 @@ def test_full_checkpoint_still_loads_directly(tmp_path, monkeypatch):
 
 
 def test_trainer_uses_shared_helpers():
-    trainer = pytest.importorskip("trainers.mova.train_mova_xllm_lora_sharded")
+    trainer = pytest.importorskip("xllm.training.mova")
     assert trainer._checkpoint_state_dict_keys is lora_checkpoint.checkpoint_state_dict_keys
     assert trainer._restrict_state_dict_to_checkpoint is lora_checkpoint.restrict_state_dict_to_checkpoint
     assert trainer._base_checkpoint_load_state_for_lora is lora_checkpoint.base_checkpoint_load_state_for_lora

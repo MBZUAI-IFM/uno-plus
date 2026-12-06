@@ -6,7 +6,8 @@ BENCH = ["aime26", "gpqa_diamond", "gsm8k", "humaneval", "ifeval", "math500", "m
 for run in sys.argv[1:]:
     accs, tpfs = [], []
     for b in BENCH:
-        d = f"{R}/{run}/{b}" if run.startswith("pool-") else f"{R}/{run}-{b}/{b}"
+        # One directory per run; older one-benchmark-per-job runs used <run>-<benchmark>/<benchmark>.
+        d = f"{R}/{run}/{b}" if os.path.isdir(f"{R}/{run}/{b}") or not os.path.isdir(f"{R}/{run}-{b}/{b}") else f"{R}/{run}-{b}/{b}"
         # The macro numbers are a mean over all eight benchmarks, so a run that is
         # missing one has no macro score; say which one instead of raising.
         if not os.path.exists(f"{d}/scores.json"):

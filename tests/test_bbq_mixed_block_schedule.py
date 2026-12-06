@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from trainers.dense.train_bbq_xllm_lora_sharded import (
+from xllm.training.dense import (
     parse_checkpoint_steps,
     parse_block_size_choices,
     scheduler_step_for_global_step,

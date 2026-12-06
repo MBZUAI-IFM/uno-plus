@@ -1,6 +1,6 @@
 # Training Launchers
 
-Launchers live in `examples/<model>/` and are meant to be reusable. Keep cluster
+Launchers live in `scripts/<model>/` and are meant to be reusable. Keep cluster
 routing outside the script: pass `--partition`, `--account`, and `--qos` at
 `sbatch` time when a cluster requires them.
 
@@ -15,7 +15,7 @@ this page lists the ones worth changing.
 Convert rollout JSONL to Arrow first:
 
 ```bash
-python tools/data_prep/prepare_mova_ot3_arrow.py \
+python xllm/data/prep/prepare_mova_ot3_arrow.py \
   --source-dir "$ROLLOUT_JSONL_DIR" \
   --output-root "$ARROW_ROOT" \
   --tokenizer "$TOKENIZER_DIR" \
@@ -23,7 +23,7 @@ python tools/data_prep/prepare_mova_ot3_arrow.py \
   --rows-per-shard 256
 ```
 
-Run multispan training:
+Run training:
 
 ```bash
 MOVA_BASE_MODEL_DIR="$BASE_MODEL_DIR" \
@@ -31,36 +31,12 @@ MOVA_TOKENIZER_DIR="$TOKENIZER_DIR" \
 MOVA_DATA_DIR="$ARROW_ROOT/active" \
 MOVA_SAVE_DIR="$RUN_DIR" \
 MOVA_STEPS="$TRAIN_STEPS" \
-sbatch --export=ALL examples/mova-36b/train.sh
-```
-
-Run single-span training:
-
-```bash
-MOVA_BASE_MODEL_DIR="$BASE_MODEL_DIR" \
-MOVA_TOKENIZER_DIR="$TOKENIZER_DIR" \
-MOVA_DATA_DIR="$ARROW_ROOT/active" \
-MOVA_SAVE_DIR="$RUN_DIR" \
-MOVA_STEPS="$TRAIN_STEPS" \
-sbatch --export=ALL examples/mova-36b/train_singlespan.sh
-```
-
-For a short single-span speed test against partial Arrow shards:
-
-```bash
-MOVA_BASE_MODEL_DIR="$BASE_MODEL_DIR" \
-MOVA_TOKENIZER_DIR="$TOKENIZER_DIR" \
-MOVA_DATA_DIR="$ARROW_ROOT/active" \
-MOVA_SAVE_DIR="$RUN_DIR" \
-MOVA_STEPS=30 \
-MOVA_REQUIRE_COMPLETE_DATA=false \
-MOVA_DISABLE_CHECKPOINTING=true \
-sbatch --export=ALL examples/mova-36b/train_singlespan.sh
+sbatch --export=ALL scripts/mova-36b/train.sh
 ```
 
 ## K2-Horizon Dense OpenThoughts
 
-`examples/k2h-7b/train.sh` is an example launcher for dense
+`scripts/k2h-7b/train.sh` is an example launcher for dense
 K2-Horizon models (`0.9B` / `3.7B` / `7B`) using the vanilla rectifier and a staged
 block-size curriculum (`2 -> 4 -> 8`). It requires explicit model, tokenizer, data,
 and save locations:
@@ -70,7 +46,7 @@ DATA_ROOT="$ARROW_ROOT" \
 BASE_MODEL_DIR="$BASE_MODEL_DIR" \
 TOKENIZER_PATH="$TOKENIZER_DIR" \
 SAVE_ROOT="$SAVE_ROOT" \
-sbatch --export=ALL examples/k2h-7b/train.sh
+sbatch --export=ALL scripts/k2h-7b/train.sh
 ```
 
 PiSSA runs require `ADAPTER_INIT=pissa` and `PISSA_SOURCE_ROOT` pointing at a
@@ -83,11 +59,11 @@ K2H_BASE_MODEL_DIR="$BASE_MODEL_DIR" \
 K2H_TOKENIZER_DIR="$TOKENIZER_DIR" \
 K2H_DATA_DIR="$ARROW_ROOT/active" \
 K2H_SAVE_DIR="$RUN_DIR" \
-sbatch --export=ALL examples/k2h-375b/train.sh
+sbatch --export=ALL scripts/k2h-375b/train.sh
 ```
 
 16 nodes x 8 GPUs at TP=8. The base checkpoint must be converted at the same
-TP width; see `tools/convert_hf_k2h375b_to_xllm.py`.
+TP width; see `xllm/bridges/k2h375b/convert_hf_k2h375b_to_xllm.py`.
 
 ## Knobs
 

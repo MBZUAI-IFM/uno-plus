@@ -6,7 +6,7 @@ import pyarrow as pa
 import pyarrow.ipc as ipc
 import pytest
 
-from trainers.mova import train_mova_xllm_lora_sharded as trainer
+import xllm.training.mova as trainer
 from xllm.checkpointing import (
     resolve_training_state_path,
     sharded_optim_name,

@@ -22,11 +22,10 @@ evaluation/client.py     the pull-style dispatcher that talks to the servers
 evaluation/suite.py      prompt building, resume, aggregation
 evaluation/benchmarks.py the 8 benchmarks and their prompt formats
 evaluation/graders/      math, code, IFEval, LiveCodeBench, multiple choice, LLM judge
-evaluation/slurm/        server and client job bodies
 evaluation/scoring/      accuracy and TPF tables over finished runs
-evaluation/configs/      one .env per setting (three templates provided)
-evaluation/env.sh        UNO_REPO / UNO_EVAL_ROOT
-data/                    the 8 benchmark files, 23 MB
+evaluation/data/         the 8 benchmark files, 23 MB
+scripts/eval/            the Slurm side: launch.sh, client and server job bodies, grading, env.sh
+scripts/<model>/eval.env one config per model: server and client flags
 ```
 
 ### How the client works
@@ -48,20 +47,22 @@ Re-submitting the same run resumes: finished generations are kept.
 ### Running it
 
 ```shell
-source evaluation/env.sh                 # sets UNO_REPO / UNO_EVAL_ROOT
-cp evaluation/configs/k2h7b.env evaluation/configs/mysetting.env
-$EDITOR evaluation/configs/mysetting.env # point MODEL / ADAPTER at your export
+export UNO_EVAL_ROOT=/shared/scratch/uno-eval    # runs, logs, caches; never $HOME
+export MODEL=<exported base> ADAPTER=<exported adapter>
 
-bash evaluation/pool_suite.sh mysetting uno 8 1   # UNO, block 8
-bash evaluation/pool_suite.sh mysetting ar  8 1   # AR baseline
+bash scripts/k2h-7b/eval.sh uno 8 1   # UNO, block 8: run k2h7b-b8
+bash scripts/k2h-7b/eval.sh ar  8 1   # AR baseline: run k2h7b
 
-python3 evaluation/scoring/scores.py mysetting-b8
-python3 evaluation/scoring/macro_grid.py pool-mysetting-b8
+python3 evaluation/scoring/scores.py k2h7b-b8 k2h7b
+python3 evaluation/scoring/macro_grid.py k2h7b-b8 k2h7b
 ```
+
+For a model without a folder, copy `scripts/k2h-7b/` and edit its `eval.env`
+and the setting name on the last line of its `eval.sh`.
 
 `MODEL` and `ADAPTER` are the HF directories from
 [Export & conversion](../README.md#export--conversion) — this harness talks to a
-server over HTTP and cannot read DCP checkpoints. For those, use `eval.py` and `tools/native_eval/` instead.
+server over HTTP and cannot read DCP checkpoints. For those, use `python -m xllm.eval` instead.
 
 Sampling is `temperature 1.0`, `top_p 0.95`, `top_k 0`. That is the evaluation
 protocol, not greedy; the bit-exact parity claim holds under greedy only.

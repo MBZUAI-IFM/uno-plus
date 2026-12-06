@@ -7,8 +7,8 @@ import numpy as np
 import pytest
 import torch
 
-from trainers.dense import train_bbq_xllm_lora_sharded as bbq_trainer
-from trainers.mova import train_mova_xllm_lora_sharded as mova_trainer
+import xllm.training.dense as bbq_trainer
+import xllm.training.mova as mova_trainer
 from xllm.monitor import Timings
 from xllm.train_step_guards import NonFiniteGradGuard, count_real_tokens
 

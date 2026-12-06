@@ -141,8 +141,7 @@ result stage5 "$("$PY" -c 'import torch,xllm_extension,xllm_extension.ops;print(
 say "=== stage 6: trainers import cleanly ==="
 cd "$SRC" || exit 1
 nbad=0
-for mod in trainers.mova.train_mova_xllm_lora_sharded trainers.mova.train_mova_xllm_lora_sharded_multispan \
-           trainers.dense.train_bbq_xllm_lora_sharded trainers.dense.train_bbq_xllm_lora_sharded_multispan; do
+for mod in xllm.training.mova xllm.training.dense; do
   if $PY -c "import $mod" 2>"$STAMP/imp-$mod.err"; then
     say "  import OK   $mod"
   else

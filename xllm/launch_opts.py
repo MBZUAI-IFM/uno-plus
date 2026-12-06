@@ -1,7 +1,7 @@
 """Opt-in switches that cut CPU launch overhead in the MoVA LoRA trainer.
 
 All default off (historical behaviour). Read once at import; set them in the
-environment of every rank (examples/mova-36b/train.sh passes them through).
+environment of every rank (scripts/mova-36b/train.sh passes them through).
 
 MOVA_GROUPED_MM=1     Every grouped GEMM (routed experts, MoVA value experts and the
                       per-expert value LoRA) runs as one torch._grouped_mm kernel with

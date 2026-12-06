@@ -5,9 +5,9 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from trainers.mova import train_mova_xllm_lora_sharded_multispan as multi
+import xllm.training.mova as multi
 
-base = multi.base
+base = multi
 SEQ_LEN = 16384
 
 
@@ -102,7 +102,7 @@ def test_warmup_shapes_cover_every_trainer_shape():
 
 
 def test_warmup_shapes_empty_without_closed_form(monkeypatch):
-    monkeypatch.setattr(base, "compact_total_len", lambda *args: None)
+    monkeypatch.setattr(base, "multispan_total_len", lambda *args: None)
     assert base.flex_warmup_shapes(SEQ_LEN, _cfg(), 128) == []
 
 
@@ -125,7 +125,7 @@ def test_warm_flex_shape_runs_forward_backward_on_cpu():
 
     def eager_flex(q, k, v, block_mask, scale):
         calls.append((tuple(q.shape), tuple(k.shape), block_mask.seq_lengths))
-        return multi.base.multihead_attention.flex_attention(
+        return multi.multihead_attention.flex_attention(
             q, k, v, block_mask=block_mask, scale=scale
         )
 

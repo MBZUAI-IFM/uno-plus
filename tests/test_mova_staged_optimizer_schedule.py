@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from trainers.mova.train_mova_xllm_lora_sharded import (
+from xllm.training.mova import (
     scheduler_step_for_global_step,
     select_training_block_size,
     staged_phase_start_steps,

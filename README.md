@@ -1,34 +1,34 @@
 <h1 align="center">Uno-Plus</h1>
 
 <p align="center">
-Lossless Speculative Decoding at Scale for K2-Horizon Models
+Improved Training Recipes for Diffusion-augmented LLMs
 </p>
 
 <p align="center">
   <a href="#"><img src="https://img.shields.io/badge/arXiv-TBD-B31B1B.svg" alt="arXiv"></a>
   <a href="#"><img src="https://img.shields.io/badge/Project-Page-4B5563.svg" alt="Project Page"></a>
-  <a href="#"><img src="https://img.shields.io/badge/Hugging%20Face-Uno%208B-FFD21E?logo=huggingface&amp;logoColor=000" alt="Uno 8B"></a>
-  <a href="#"><img src="https://img.shields.io/badge/Hugging%20Face-Uno%201B-FFD21E?logo=huggingface&amp;logoColor=000" alt="Uno 1B"></a>
-  <a href="#"><img src="https://img.shields.io/badge/Hugging%20Face-Uno%20Qwen3%208B-FFD21E?logo=huggingface&amp;logoColor=000" alt="Uno Qwen3 8B"></a>
+  <a href="#"><img src="https://img.shields.io/badge/Hugging%20Face-Uno--Plus%20Models-FFD21E?logo=huggingface&amp;logoColor=000" alt="Uno-Plus Models"></a>
 </p>
 
 ## Overview
 
-We introduce `Uno-Plus`, scaling lossless diffusion speculative decoding across the **K2-Horizon** family (0.9B to 375B MoE) with two core optimizations:
-- **Acceptance Length (AL) Improvement**: Low-rank rectifier and confidence heads paired with progressive block-diffusion distillation.
-- **Draft Module Lightweighting**: Skip-layer LoRA, throughput-optimal rank selection, and asymmetric draft-only INT4 quantization.
+We introduce `Uno-Plus`, scaling lossless diffusion speculative decoding across dense and MoE models along two complementary directions:
+- **Acceptance Length Improvement**: A lightweight sequential module and confidence head trained with self-generated rollouts.
+- **Draft Overhead Reduction**: Skip-layer LoRA and asymmetric draft-only INT4 quantization.
+
+Together, these designs deliver **stable acceleration and state-of-the-art speedups** across context lengths and serving concurrencies.
 
 In this repo, we release the code for:
 - **Training**
-  - An **xLLM**-based distributed LoRA training pipeline (FSDP, TP/CP, DCP checkpoints).
-  - OpenThoughts Arrow data preparation and staged block-size curricula (`2 -> 4 -> 8`).
-  - Multi-node Slurm launchers for [K2-Horizon](#models) dense, MoVA, and MoE models.
+  - A distributed **Uno** training pipeline based on **xLLM** with multi-node Slurm launchers (*Megatron version coming soon*).
+  - End-to-end, ready-to-use recipes (from data generation to training) to turn both **dense** and **MoE / MoVA** [K2-series](#models) models into Uno models (*Qwen-series recipes coming soon*).
 - **Inference**
-  - A unified SGLang inference engine ([`engine/sglang`](#inference-engine)) for linear and tree $\Psi$-Spec sampling.
-  - Fused MoE/MoVA LoRA kernels and lossless draft-only INT4 quantization.
+  - A unified SGLang inference engine ([`sglang`](#inference-engine)) for the Uno algorithm, supporting all Uno models.
+  - Tailored Uno system optimizations (fused MoE/MoVA LoRA kernels and draft-only INT4 quantization) for **SOTA serving throughput**.
 - **Evaluation**
-  - Bidirectional HuggingFace ↔ **xLLM** checkpoint converters and parity checks.
-  - Native DCP checkpoint evaluation and SGLang serving benchmarks.
+  - Transparent and easy-to-use evaluation pipelines for generation accuracy and acceptance length (TPF).
+
+We also open-source all [**Uno-Plus**](#) trained **K2-series** models. Feel free to try them out for blazing-fast, lossless inference!
 
 ## Table of Contents
 
@@ -37,7 +37,6 @@ In this repo, we release the code for:
 - [Files](#files)
 - [Data preparation](#data-preparation)
 - [Training](#training)
-- [Examples](#examples)
 - [Export & conversion](#export--conversion)
 - [Inference engine](#inference-engine)
 - [Evaluation](#evaluation)
@@ -49,11 +48,13 @@ Supported **K2-Horizon** models across dense, MoVA, and MoE architectures:
 
 | Model | Architecture | Recipe |
 |---|---|---|
-| [K2-Horizon-0.9B](https://huggingface.co/IFM/K2-Horizon-0.9B) | Dense (Static YaRN) | [`examples/k2h-0.9b/`](/examples/k2h-0.9b) |
-| [K2-Horizon-3.7B](https://huggingface.co/IFM/K2-Horizon-3.7B) | Dense | [`examples/k2h-3.7b/`](/examples/k2h-3.7b) |
-| [K2-Horizon-7B](https://huggingface.co/IFM/K2-Horizon-7B) | Dense | [`examples/k2h-7b/`](/examples/k2h-7b) |
-| [K2-Horizon-MoVA-36B-A4B](https://huggingface.co/IFM/K2-Horizon-MoVA-36B-A4B) | MoVA (100 FFN + 64 Value Experts) | [`examples/mova-36b/`](/examples/mova-36b) |
-| [K2-Horizon-375B-A23B](https://huggingface.co/IFM/K2-Horizon-375B-A23B) | MoE (192 Routed + 1 Shared Expert) | [`examples/k2h-375b/`](/examples/k2h-375b) |
+| [K2-Horizon-0.9B](#) | Dense (Static YaRN) | [`scripts/k2h-0.9b/`](/scripts/k2h-0.9b) |
+| [K2-Horizon-3.7B](#) | Dense | [`scripts/k2h-3.7b/`](/scripts/k2h-3.7b) |
+| [K2-Horizon-7B](#) | Dense | [`scripts/k2h-7b/`](/scripts/k2h-7b) |
+| [K2-Horizon-MoVA-36B-A4B](#) | MoVA (100 FFN + 64 Value Experts) | [`scripts/mova-36b/`](/scripts/mova-36b) |
+| [K2-Horizon-375B-A23B](#) | MoE (192 Routed + 1 Shared Expert) | [`scripts/k2h-375b/`](/scripts/k2h-375b) |
+
+Each recipe folder in [`scripts/`](/scripts) provides `train.sh`, `serve.sh`, and `eval.sh`.
 
 ## Setup
 
@@ -62,7 +63,7 @@ Supported **K2-Horizon** models across dense, MoVA, and MoE architectures:
 On a Slurm cluster, [`scripts/build_env.sbatch`](/scripts/build_env.sbatch) provisions the complete toolchain (`uv` Python 3.12 venv, conda `nvcc 12.8` + `g++ 13`, PyTorch `2.9.0+cu128`, FlashAttention-2, and the compiled `xllm_extension` CUDA kernels) idempotently on a CPU node:
 
 ```shell
-# Build the environment on a CPU node (override MOVA_HOME / partition / account as needed)
+# Build the environment on a CPU node (override partition / account as needed)
 sbatch --account=YOUR_ACCOUNT --partition=YOUR_CPU_PARTITION scripts/build_env.sbatch
 
 # Activate the runtime environment in interactive sessions or job scripts
@@ -73,7 +74,7 @@ bash scripts/env.sh --doctor
 ```
 
 <details>
-<summary><b>Manual installation</b> — no Slurm, or a cluster the build job does not fit.</summary>
+<summary><b>Manual installation</b> (for machines without Slurm)</summary>
 
 Manual builds require Python **3.12**, PyTorch **2.9.0+cu128**, and **nvcc 12.8** on `PATH`. Install PyTorch first so `setup.py` can compile `xllm_extension` against it (run step 3 on a build/compute node rather than a shared login node):
 
@@ -95,8 +96,10 @@ uv pip install -e . --no-build-isolation --config-settings editable_mode=compat
 python -c "import torch, flash_attn, xllm, xllm_extension.ops; print('ok')"
 ```
 
+</details>
+
 <details>
-<summary><b>No CUDA 12.8 toolkit on the machine?</b> Build one with conda.</summary>
+<summary><b>(Optional) Build CUDA 12.8 toolkit with conda</b></summary>
 
 The pip wheel `nvidia-cuda-nvcc-cu12` ships only `ptxas` (not `nvcc`), so it cannot compile CUDA extensions. Without `nvcc 12.8`, PyTorch `cu128` aborts on host CUDA version mismatch. Some cluster images also ship `gcc` without `cc1plus`, requiring `g++` from conda-forge.
 
@@ -135,12 +138,10 @@ FlashAttention-3 (Hopper) is optional. Training launchers automatically probe fo
 
 </details>
 
-</details>
-
 <details>
-<summary><b>(Optional) Slurm Setup</b></summary>
+<summary><b>(Optional) Slurm setup</b></summary>
 
-All training launchers in [`examples/`](/examples) intentionally leave cluster-specific routing directives (`--account`, `--partition`, `--qos`) unset so you can pass them directly on the `sbatch` command line:
+All training launchers in [`scripts/`](/scripts) intentionally leave cluster-specific routing directives (`--account`, `--partition`, `--qos`) unset so you can pass them directly on the `sbatch` command line:
 
 ```shell
 sbatch \
@@ -148,7 +149,7 @@ sbatch \
     --partition=YOUR_PARTITION \
     --qos=YOUR_QOS \
     --export=ALL \
-    examples/<model>/train.sh
+    scripts/<model>/train.sh
 ```
 
 </details>
@@ -157,23 +158,31 @@ sbatch \
 
 ```text
 Uno-plus-training/
-├── examples/              # Start here. One folder per model, same four files each.
+├── scripts/               # Start here. Every launcher, one folder per model.
+│   ├── env.sh             # the environment every launcher sources
+│   ├── build_env.sbatch   # builds that environment
+│   ├── serve.sh           # start the engine on an exported base + adapter
+│   ├── eval/              # the accuracy-suite jobs behind every eval.sh
+│   ├── export/            # MoVA DCP -> HuggingFace export job
 │   ├── k2h-0.9b/  k2h-3.7b/  k2h-7b/  mova-36b/
 │   └── k2h-375b/
 │       ├── train.sh       # the full Slurm training recipe for this model
-│       ├── serve.sh       # start the engine on an exported base + adapter
+│       ├── serve.sh       # serve.sh above, with this model's server flags
 │       ├── eval.sh        # run the eight-benchmark suite against that server
+│       ├── eval.env       # this model's server and client settings for eval.sh
 │       └── README.md      # this model's recipe, nodes, and eval config
-├── xllm/                  # The training framework: FSDP, TP/CP, MoE/MoVA, LoRA, kernels
-├── trainers/              # Training entry points, by model family
-├── xllm_bridges/          # xLLM <-> HuggingFace state-dict bridge and parity checks
-├── tools/                 # Checkpoint converters, exporters, Arrow data preparation
-├── scripts/               # Environment builder, and the env.sh every launcher sources
-├── evaluation/            # The eight-benchmark accuracy suite, and its data
-├── inference/             # Serve an exported adapter, plus a minimal client
-├── engine/sglang/         # The SGLang inference engine, vendored in-tree
+├── xllm/                  # The training framework: FSDP, TP/CP, MoE/MoVA, LoRA, kernels;
+│                          #   `xllm/training/` holds the dense and MoVA trainers;
+│                          #   `python -m xllm.eval` evaluates a DCP checkpoint;
+│                          #   `xllm/bridges/` converts and exports checkpoints (HF <-> xLLM);
+│                          #   `xllm/data/prep/` turns rollouts into Arrow training shards
+├── evaluation/            # The eight-benchmark accuracy suite (Python), its graders and data
+├── sglang/                # The SGLang inference engine, vendored in-tree
 ├── docs/                  # Arrow conversion, launcher, and reproduction guides
-├── eval.py                # Native xLLM DCP checkpoint evaluation
+├── train_dense.py         # Training entry point: dense K2-Horizon (0.9B / 3.7B / 7B)
+├── train_mova.py          # Training entry point: MoVA-36B-A4B
+├── train_k2h375b.py       # Training entry point: K2-Horizon-375B-A23B
+├── generate.py            # Minimal client for a running server
 └── tests/                 # Unit tests
 ```
 
@@ -182,8 +191,8 @@ Uno-plus-training/
 Training consumes input-aligned PyArrow IPC shards (`input_ids`, `labels`, `attention_mask`), where prompt positions carry `labels = -100` so block-diffusion noise and distillation losses apply strictly to assistant tokens:
 
 ```shell
-# 1. SGLang teacher rollouts (JSONL) -> 16K input-aligned Arrow shards (MoVA / 375B)
-python tools/data_prep/prepare_mova_ot3_arrow.py \
+# 1. Self-generated SGLang rollouts (JSONL) -> input-aligned Arrow shards
+python xllm/data/prep/prepare_mova_ot3_arrow.py \
     --source-dir /path/to/rollout_jsonl \
     --output-root /path/to/arrow_shards \
     --tokenizer /path/to/tokenizer \
@@ -191,147 +200,93 @@ python tools/data_prep/prepare_mova_ot3_arrow.py \
     --rows-per-shard 256
 
 # 2. OpenThoughts3 Parquet conversations -> tokenized Arrow shards
-python tools/data_prep/prepare_openthoughts_arrow.py \
+python xllm/data/prep/prepare_openthoughts_arrow.py \
     --in_dir /path/to/openthoughts_parquet \
     --out_dir /path/to/arrow_shards \
     --tokenizer_dir /path/to/tokenizer \
     --seq_len 4096 \
     --num_proc 48
-
-# 3. Domain-verified (math / logic / coding) teacher rollouts -> Arrow shards
-python tools/data_prep/prepare_rollout_arrow.py \
-    --tokenizer_dir /path/to/tokenizer \
-    --out_dir /path/to/arrow_shards \
-    --domain math \
-    --source_file /path/to/math_rollouts.jsonl \
-    --seq_len 16384 \
-    --rows_per_shard 5000 \
-    --num_proc 16
-
-# (Optional) Compute sampling weights ("path:weight,...") when mixing multiple corpora
-python tools/data_prep/calculate_data_weights.py
 ```
 
-See [`docs/mova_ot3_arrow.md`](/docs/mova_ot3_arrow.md) for manifest layout and step-count sizing.
+Additional utilities for domain-filtered rollouts and multi-corpus weight calculation live in [`xllm/data/prep/`](/xllm/data/prep); see [`docs/mova_ot3_arrow.md`](/docs/mova_ot3_arrow.md) for manifest layout and step-count sizing.
 
 ## Training
 
 > [!IMPORTANT]
 > Before launching training, convert the HuggingFace base model into a native **xLLM** checkpoint matching your target tensor-parallel width (see [Export & conversion](#export--conversion)).
 
-Each launcher in [`examples/`](/examples) carries one model's full recipe. Set
+Each launcher in [`scripts/`](/scripts) carries one model's full recipe. Set
 the four directories it reads and submit it:
 
 ```shell
 source scripts/env.sh
 
-BASE_MODEL_DIR=/path/to/xllm/k2h-09b-tp1 \
-TOKENIZER_PATH=IFM/K2-Horizon-0.9B \
+BASE_MODEL_DIR=/path/to/xllm/k2h-7b-tp1 \
+TOKENIZER_PATH=/path/to/K2-Horizon-7B \
 DATA_ROOT=/path/to/arrow_4k \
-SAVE_ROOT=/path/to/runs/k2h-09b \
-sbatch --export=ALL examples/k2h-0.9b/train.sh
+SAVE_ROOT=/path/to/runs/k2h-7b \
+sbatch --export=ALL scripts/k2h-7b/train.sh
 ```
 
-## Examples
-
-One folder per model. Each holds the same three scripts — `train.sh` to train
-it, `serve.sh` to start the engine on the exported weights, `eval.sh` to run the
-eight-benchmark suite against that server — plus a README with the recipe:
-
-| | training | eval config |
-| --- | --- | --- |
-| [`examples/k2h-0.9b/`](/examples/k2h-0.9b) | 4 nodes, dense, static YaRN | `k2h09b.env` |
-| [`examples/k2h-3.7b/`](/examples/k2h-3.7b) | 8 nodes, dense | `k2h37b.env` |
-| [`examples/k2h-7b/`](/examples/k2h-7b) | 16 nodes, dense | `k2h7b.env` |
-| [`examples/mova-36b/`](/examples/mova-36b) | 16 nodes, multispan / single-span / router-KL | `mova36b.env` |
-| [`examples/k2h-375b/`](/examples/k2h-375b) | 16 nodes, MoE | `k2h375b.env` |
-
-```shell
-MODEL=<exported base> ADAPTER=<exported adapter> bash examples/k2h-7b/serve.sh
-MODEL=<exported base> ADAPTER=<exported adapter> bash examples/k2h-7b/eval.sh uno 8 1
-```
+See [`docs/training_launchers.md`](/docs/training_launchers.md) for MoE/MoVA environment variables and custom training flags.
 
 ## Export & conversion
 
-### 1. Before Training: HuggingFace → `xLLM` Base Checkpoint
+### 1. Before training: HuggingFace → `xLLM` base checkpoint
 
 Convert the frozen HuggingFace checkpoint into a TP-partitioned **xLLM** DCP checkpoint (`full_model.tp*`) matching your training `--model_parallel_size`:
 
 ```shell
-# K2-Horizon-375B-A23B (TP=8)
-python tools/convert_hf_k2h375b_to_xllm.py \
-    --hf-dir /path/to/K2-Horizon-375B-A23B \
-    --output-dir /path/to/xllm/k2h-375b-tp8 \
-    --tp-size 8
+# Dense K2-Horizon (TP=1): HF -> .pt state dict -> xLLM DCP
+python -m xllm.bridges.huggingface.hf_to_xllm_main convert \
+    --hf_dir /path/to/K2-Horizon-7B \
+    --torch_dir /path/to/tmp_pt
+python xllm/bridges/convert_checkpoint_format.py torch2fsdp \
+    /path/to/xllm/k2h-7b-tp1 /path/to/tmp_pt 1
 
-# K2-Horizon-MoVA-36B-A4B (TP=2; pass --validate-only for a dry-run schema check)
-python tools/convert_hf_mova_to_xllm.py \
+# MoVA / MoE K2-Horizon (use convert_hf_k2h375b_to_xllm.py --tp-size 8 for 375B)
+python xllm/bridges/mova/convert_hf_mova_to_xllm.py \
     --hf-dir /path/to/K2-Horizon-MoVA-36B-A4B \
     --output-dir /path/to/xllm/k2mova-36b-tp2 \
     --tp-size 2
-
-# Dense K2-Horizon (TP=1): HF -> .pt state dict -> xLLM DCP
-python -m xllm_bridges.huggingface.hf_to_xllm_main convert \
-    --hf_dir /path/to/K2-Horizon-7B \
-    --torch_dir /path/to/tmp_pt
-python tools/convert_checkpoint_format.py torch2fsdp \
-    /path/to/xllm/k2h-7b-tp1 /path/to/tmp_pt 1
 ```
 
-Converter parity tests for 375B live in [`tools/k2h375b_tiny_parity.py`](/tools/k2h375b_tiny_parity.py) (CPU synthetic weights) and [`tools/k2h375b_real_parity.py`](/tools/k2h375b_real_parity.py) (GPU real weights).
+### 2. After training: `xLLM` DCP → HuggingFace adapter
 
-### 2. After Training: `xLLM` DCP → HuggingFace / SGLang Adapter
-
-Export trained **xLLM** DCP checkpoints (including LoRA-only checkpoints saved with `save_base_weights=false`) back to HuggingFace format for SGLang serving:
+Export trained **xLLM** DCP checkpoints (including LoRA-only checkpoints) back to HuggingFace format for SGLang serving:
 
 ```shell
-# K2-Horizon-MoVA-36B-A4B: export merged HF weights and/or raw LoRA adapters (--mode both|merge|adapters)
-python tools/export/export_mova_dcp_to_hf.py \
-    --checkpoint-dir /path/to/runs/k2mova-36b/checkpoints/checkpoint_0009375 \
-    --base-model-dir /path/to/xllm/k2mova-36b-tp2 \
-    --source-hf-dir /path/to/K2-Horizon-MoVA-36B-A4B \
-    --output-dir /path/to/hf_exports/k2mova-36b-uno-plus \
-    --mode both
-
 # Dense K2-Horizon DCP -> HuggingFace checkpoint
-python tools/convert_blockdiff_dcp_to_hf_k2v3.py \
+python xllm/bridges/huggingface/convert_blockdiff_dcp_to_hf_k2v3.py \
     --checkpoint_dir /path/to/runs/k2h-7b/checkpoints/checkpoint_0009375 \
     --base_model_dir /path/to/K2-Horizon-7B \
     --output_dir /path/to/hf_exports/k2h-7b-uno-plus \
     --save_dtype bfloat16
 
-# Generic full-model xLLM DCP -> HuggingFace conversion
-python xllm_bridges/huggingface/xllm_to_hf_main.py \
-    --xllm_dir /path/to/xllm_checkpoint \
-    --tokenizer_dir /path/to/tokenizer \
-    --save_dir /path/to/hf_output \
-    --layers_per_load 32
+# K2-Horizon-MoVA-36B-A4B DCP -> HuggingFace weights & adapters
+python xllm/bridges/mova/export_mova_dcp_to_hf.py \
+    --checkpoint-dir /path/to/runs/k2mova-36b/checkpoints/checkpoint_0009375 \
+    --base-model-dir /path/to/xllm/k2mova-36b-tp2 \
+    --source-hf-dir /path/to/K2-Horizon-MoVA-36B-A4B \
+    --output-dir /path/to/hf_exports/k2mova-36b-uno-plus \
+    --mode both
 ```
+
+See [`xllm/bridges/mova/README.md`](/xllm/bridges/mova/README.md) and [`xllm/bridges/huggingface/README.md`](/xllm/bridges/huggingface/README.md) for verification flags and generic full-model conversion.
 
 ## Inference engine
 
-The adapters this repo trains are served by our SGLang fork, which ships in
-this repository at [`engine/sglang/`](/engine/sglang) (Apache-2.0, 170 MB). It
-needs no separate checkout: `inference/serve.sh` puts `engine/sglang/python` on
-`PYTHONPATH` and takes the sglang code from there, while the compiled libraries
-(torch, sgl-kernel) come from the active environment.
-
-The tree is our `uno-unified` branch at `55098f660a`, which is
-`sgl-project/sglang` at `aa5c7e887c` plus 64 files, +8557 / -183.
-
-### Generating
-
-Start a server with the model's own launcher, then talk to it:
+Exported adapters are served by our unified SGLang engine, vendored in-tree under [`sglang/`](/sglang) (no separate checkout: `scripts/serve.sh` puts `sglang/python` on `PYTHONPATH`). Launch the model server and run generation:
 
 ```shell
-MODEL=<exported base> ADAPTER=<exported adapter> bash examples/k2h-7b/serve.sh
-python inference/generate.py --prompt "Write a haiku about GPUs." --chat
+MODEL=<exported base> ADAPTER=<exported adapter> bash scripts/k2h-7b/serve.sh
+python generate.py --prompt "Write a haiku about GPUs." --chat
 ```
 
-`generate.py` prints the completion and the engine's speculative counters. **A
-run that reports no counters at all is serving plain AR, not UNO** — on the two
-MoE bases that is what bare `inference/serve.sh` does, because it does not pass
-`--uno-mova-lora`. Each model's README has its serving options.
+The engine needs its own Python environment, separate from the training one: the compiled libraries pinned in
+[`sglang/python/pyproject.toml`](/sglang/python/pyproject.toml) (`torch==2.14.1`, `sglang-kernel==0.4.9`,
+`flashinfer_python==0.7.1`). `serve.sh` and `eval.sh` use the first `python` on `PATH`; with an older
+`sglang-kernel` the server exits at startup with a version error.
 
 ## Evaluation
 
@@ -340,42 +295,33 @@ MoE bases that is what bare `inference/serve.sh` does, because it does not pass
 Score a DCP checkpoint directly, mid-training, with no conversion to HuggingFace:
 
 ```shell
-torchrun --nproc_per_node=8 eval.py \
+torchrun --nproc_per_node=8 -m xllm.eval \
     --checkpoint_dir /path/to/checkpoint \
     --base_model_dir /path/to/xllm_base \
     --dump_dir /path/to/eval_out \
     --valid.tasks_str gsm8k,math500
 ```
 
-[`tools/native_eval/`](/tools/native_eval/README.md) adds verified
-block-diffusion decoding and the chat/code benchmarks for TP-sharded LoRA
-checkpoints.
+### 2. Served benchmark evaluation (`SGLang`)
 
-### 2. Accuracy suite over a served engine
-
-Eight benchmarks — AIME-26, GPQA-Diamond, GSM8K, HumanEval, IFEval, MATH500,
-MBPP, MMLU-Pro — against an engine started by `serve.sh`. The questions ship in
-[`evaluation/data/`](/evaluation/data), so a run downloads nothing.
+Evaluate accuracy and acceptance length (TPF) across eight benchmarks (AIME-26, GPQA-Diamond, GSM8K, HumanEval, IFEval, MATH500, MBPP, and MMLU-Pro) against SGLang servers that `eval.sh` starts itself; the run is graded automatically when generation finishes. Benchmark data ships in [`evaluation/data/`](/evaluation/data), so runs require no external downloads:
 
 ```shell
 export UNO_EVAL_ROOT=/shared/scratch/uno-eval    # runs, logs, caches; never $HOME
 export MODEL=<exported base> ADAPTER=<exported adapter>
 
-bash examples/k2h-7b/eval.sh uno 8 1             # 1 server node, UNO linear, block 8
-bash examples/k2h-7b/eval.sh ar  8 1             # the AR baseline, same questions
+bash scripts/k2h-7b/eval.sh uno 8 1             # 1 server node, Uno linear, block 8
+bash scripts/k2h-7b/eval.sh ar  8 1             # the AR baseline, same questions
 python3 evaluation/scoring/scores.py k2h7b-b8
 ```
 
-[`evaluation/README.md`](/evaluation/README.md) covers custom server
-configurations, grading and the TPF tables;
-[`evaluation/docs/SUITE.md`](/evaluation/docs/SUITE.md) the sampling protocol,
-the context budget and the resume rules.
+See [`evaluation/README.md`](/evaluation/README.md) for custom server configurations, grading details, TPF tables, and throughput benchmark references.
 
 ## Citation
 
 ```bibtex
 @misc{unoplus2026,
-      title={Uno-Plus: Lossless Speculative Decoding at Scale for K2-Horizon Models},
+      title={Uno-Plus: Improved Training Recipes for Diffusion-augmented LLMs},
       year={2026},
       howpublished={\url{https://github.com/lingjiechen2/Uno-plus-training}},
 }

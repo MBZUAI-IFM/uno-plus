@@ -119,7 +119,7 @@ mova_repair_cuda_headers() {
 # (Hopper-only, separately built) package aborts the run at import time.
 # Probe with the same interpreter that will train, and only select FA3 when its
 # kernels genuinely register. Set MOVA_SKIP_FA3_PROBE=1 to leave it alone and
-# let examples/mova-36b/train.sh do its own probe.
+# let scripts/mova-36b/train.sh do its own probe.
 # --------------------------------------------------------------------------
 # The FA3 probe, as a single `python -c` program so it can be dropped into an
 # `if` or the doctor's _chk with no scratch file. Kept in one function because
@@ -188,7 +188,7 @@ mova_doctor() {
   _chk "torch cu128" "'$PY' -c 'import torch;assert torch.version.cuda==\"12.8\"'"
   _chk "xllm_extension" "'$PY' -c 'import torch, xllm_extension, xllm_extension.ops'"
   _chk "xllm package" "'$PY' -c 'import xllm'"
-  _chk "mova trainer importable" "'$PY' -c 'import trainers.mova.train_mova_xllm_lora_sharded_multispan'"
+  _chk "mova trainer importable" "'$PY' -c 'import xllm.training.mova'"
   _chk "cusparse.h in CUDA_HOME" "[ -e '$CUDA_HOME/include/cusparse.h' ]"
   _chk "nvtx3 header in CUDA_HOME" "[ -e '$CUDA_HOME/include/nvtx3/nvToolsExt.h' ]"
   if [ "$on_gpu" -eq 1 ]; then
