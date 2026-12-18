@@ -7,7 +7,8 @@ import os
 from pathlib import Path
 
 
-# The benchmark files ship with the repository, in evaluation/data/.
+# Benchmark files live in evaluation/data/. Most ship with the repository; GPQA (gated) and LiveCodeBench (large)
+# are built from their pinned public sources by `python -m evaluation.data` (scripts/eval/launch.sh runs it).
 # Overridable, but never defaulted into $HOME: a full home kills a running job
 # mid-write.
 DEFAULT_DATA_ROOT = Path(

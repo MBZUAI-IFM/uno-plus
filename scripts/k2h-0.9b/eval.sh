@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# The 8-benchmark accuracy suite for K2-Horizon 0.9B, through the served engine.
+# The 12-benchmark suite (accuracy and acceptance length) for K2-Horizon 0.9B, through the served engine.
+# Same benchmarks and data as the acceptance-length rows of the Uno-Plus model cards.
 #
 #   MODEL=<exported base> ADAPTER=<exported adapter> \
 #     bash scripts/k2h-0.9b/eval.sh [uno|ar] [BLOCK=8] [NODES=1]       start (or resume) a run
@@ -20,6 +21,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 LAUNCH=$HERE/../eval/launch.sh
 export EVAL_ENV=$HERE/eval.env
+export BENCHMARKS=${BENCHMARKS:-"aime24 aime25 aime26 gpqa gpqa_diamond gsm8k humaneval ifeval lcbv6 math500 mbpp mmlu_pro"}
 
 case ${1:-} in
   grade) shift; exec bash "$LAUNCH" grade "$@" ;;

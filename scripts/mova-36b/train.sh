@@ -18,17 +18,17 @@
 
 set -euo pipefail
 
-# Locate the duo3 checkout. Under sbatch, BASH_SOURCE is Slurm's spool copy
+# Locate the repository checkout. Under sbatch, BASH_SOURCE is Slurm's spool copy
 # of this script (/var/spool/slurmd/jobN/slurm_script), so fall back to the
 # submit directory (or its parent, for submissions from scripts/). An explicit
-# DUO3_ROOT wins over both and must be a valid checkout. (MOVA_SRC is not used:
+# REPO_ROOT wins over both and must be a valid checkout. (MOVA_SRC is not used:
 # an older env.sh exports it for a different checkout.)
-resolve_duo3_root() {
+resolve_repo_root() {
   local marker="xllm/training" candidate
-  if [[ -n "${DUO3_ROOT:-}" ]]; then
-    candidate="${DUO3_ROOT}"
+  if [[ -n "${REPO_ROOT:-}" ]]; then
+    candidate="${REPO_ROOT}"
     if [[ ! -d "${candidate}/${marker}" ]]; then
-      echo "DUO3_ROOT=${candidate} does not contain ${marker}" >&2
+      echo "REPO_ROOT=${candidate} does not contain ${marker}" >&2
       return 1
     fi
     (cd "${candidate}" && pwd)
@@ -41,11 +41,11 @@ resolve_duo3_root() {
       return
     fi
   done
-  echo "Cannot locate the duo3 checkout (no ${marker} next to this script" \
-    "or under SLURM_SUBMIT_DIR=${SLURM_SUBMIT_DIR:-unset}); set DUO3_ROOT" >&2
+  echo "Cannot locate the repository checkout (no ${marker} next to this script" \
+    "or under SLURM_SUBMIT_DIR=${SLURM_SUBMIT_DIR:-unset}); set REPO_ROOT" >&2
   return 1
 }
-DUO3_ROOT="$(resolve_duo3_root)"
+REPO_ROOT="$(resolve_repo_root)"
 : "${MOVA_BASE_MODEL_DIR:?Set MOVA_BASE_MODEL_DIR}"
 : "${MOVA_TOKENIZER_DIR:?Set MOVA_TOKENIZER_DIR}"
 : "${MOVA_DATA_DIR:?Set MOVA_DATA_DIR to the Arrow shard directory}"
@@ -61,7 +61,7 @@ MOVA_RESUME="${MOVA_RESUME:-false}"
 MOVA_LOG_WANDB="${MOVA_LOG_WANDB:-false}"
 # wandb entity/project. Auth comes from ~/.netrc (api.wandb.ai), so no key
 # needs to be passed through Slurm. Override to retarget a run.
-MOVA_WANDB_ENTITY="${MOVA_WANDB_ENTITY:-kamodo}"
+MOVA_WANDB_ENTITY="${MOVA_WANDB_ENTITY:-}"
 MOVA_WANDB_PROJECT="${MOVA_WANDB_PROJECT:-mova-36b-lora}"
 MOVA_DRY_RUN="${MOVA_DRY_RUN:-0}"
 # MOVA_PRECOMPILE=1 compiles the hybrid FlexAttention kernel for every
@@ -107,7 +107,7 @@ if [[ -n "${SLURM_NTASKS:-}" && "${SLURM_NTASKS}" -ne "${WORLD}" ]]; then
 fi
 GA=$((GBS / (DP * MB)))
 
-export PYTHONPATH="${DUO3_ROOT}${PYTHONPATH:+:${PYTHONPATH}}"
+export PYTHONPATH="${REPO_ROOT}${PYTHONPATH:+:${PYTHONPATH}}"
 # xllm/modules/fused_ops/attention/flash.py hard-imports flash_attn_3._C whenever
 # ENABLE_FLASH_ATTENTION_3 is true, so an absent (Hopper-only) flash-attn-3
 # package would abort the run at import time. Probe with the same interpreter
@@ -163,11 +163,11 @@ if [[ "${MOVA_LOG_WANDB}" == false ]]; then
 else
   export WANDB_MODE="${WANDB_MODE:-online}"
   # set +u: these are optional and must not abort the launcher
-  WANDB_ARGS="--wandb_entity ${MOVA_WANDB_ENTITY} --wandb_project ${MOVA_WANDB_PROJECT}"
+  WANDB_ARGS="${MOVA_WANDB_ENTITY:+--wandb_entity ${MOVA_WANDB_ENTITY} }--wandb_project ${MOVA_WANDB_PROJECT}"
 fi
 
 command=(
-  "${MOVA_PYTHON}" -u "${DUO3_ROOT}/train_mova.py"
+  "${MOVA_PYTHON}" -u "${REPO_ROOT}/train_mova.py"
   --model k2mova-36B-a4B
   --base_model_dir "${MOVA_BASE_MODEL_DIR}" --base_model_load_optimizer false
   --context_parallel_size 1 --model_parallel_size "${TP}" --fully_sharded_size "${FSDP}"
@@ -261,7 +261,7 @@ if [[ "${MOVA_DRY_RUN}" == 1 ]]; then
 fi
 
 : "${SLURM_JOB_ID:?Submit with sbatch}"
-test -f "${DUO3_ROOT}/train_mova.py"
+test -f "${REPO_ROOT}/train_mova.py"
 test -f "${MOVA_BASE_MODEL_DIR}/READY"
 test -d "${MOVA_TOKENIZER_DIR}"
 test -d "${MOVA_DATA_DIR}"
@@ -275,7 +275,7 @@ if [[ "${MOVA_RESUME}" == false && -e "${MOVA_SAVE_DIR}/config.json" ]]; then
   echo "Refusing to overwrite an existing training run: ${MOVA_SAVE_DIR}" >&2
   exit 2
 fi
-cd "${DUO3_ROOT}"
+cd "${REPO_ROOT}"
 "${MOVA_PYTHON}" -c 'from xllm.data.iterator.mova_arrow import MoVAArrowIterator; from xllm.modules.multihead_attention import HybridFlashFlexMask'
 mkdir -p "${MOVA_SAVE_DIR}"
 

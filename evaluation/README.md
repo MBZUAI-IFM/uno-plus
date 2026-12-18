@@ -14,16 +14,17 @@ These are plain files, not a submodule: edit them in place.
 
 ## The suite
 
-An 8-benchmark suite — AIME-26, GPQA-Diamond, GSM8K, HumanEval, IFEval,
-MATH500, MBPP, MMLU-Pro — run against one or more SGLang servers.
+A served benchmark suite run against one or more SGLang servers. The K2-Horizon dense settings run twelve
+benchmarks (AIME-24/25/26, GPQA, GPQA-Diamond, GSM8K, HumanEval, IFEval, LiveCodeBench v6, MATH500, MBPP,
+MMLU-Pro); the launcher default is eight (AIME-26, GPQA-Diamond, GSM8K, HumanEval, IFEval, MATH500, MBPP, MMLU-Pro).
 
 ```
 evaluation/client.py     the pull-style dispatcher that talks to the servers
 evaluation/suite.py      prompt building, resume, aggregation
-evaluation/benchmarks.py the 8 benchmarks and their prompt formats
+evaluation/benchmarks.py the benchmarks and their prompt formats
 evaluation/graders/      math, code, IFEval, LiveCodeBench, multiple choice, LLM judge
 evaluation/scoring/      accuracy and TPF tables over finished runs
-evaluation/data/         the 8 benchmark files, 23 MB
+evaluation/data/         benchmark files; GPQA and LiveCodeBench are built on first use (python -m evaluation.data)
 scripts/eval/            the Slurm side: launch.sh, client and server job bodies, grading, env.sh
 scripts/<model>/eval.env one config per model: server and client flags
 ```
@@ -65,8 +66,8 @@ and the setting name on the last line of its `eval.sh`.
 [Export & conversion](../README.md#export--conversion) — this harness talks to a
 server over HTTP and cannot read DCP checkpoints. For those, use `python -m xllm.eval` instead.
 
-Sampling is `temperature 1.0`, `top_p 0.95`, `top_k 0`. That is the evaluation
-protocol, not greedy; the bit-exact parity claim holds under greedy only.
+Sampling is `temperature 1.0`, `top_p 0.95`, `top_k 0`. Verification is lossless: outputs
+follow the base model's sampling distribution.
 
 `UNO_EVAL_ROOT` defaults to `${TMPDIR:-/tmp}/uno-eval`. Point it at shared storage for real runs
 — never at `$HOME`.
@@ -78,11 +79,10 @@ not vendored here because its core is a patch, `specdec_bench_harness.diff`,
 against a third-party harness that is not in this repo: the files alone do not
 run.
 
-Keeping the two apart is also the honest thing to do. Accepted length depends
-strongly on the data, so the same adapter can show a clear speedup on one set and
-none on another: SPEED-Bench is novel continuation, retrieval and code
-completion, with no math, and is much harder to draft than GSM8K-style
-reasoning. Putting both in one table would mislead.
+We report the two separately because both depend on the workload. Acceptance
+length varies strongly with the data: SPEED-Bench is novel continuation,
+retrieval and code completion, with no math, and is harder to draft than
+GSM8K-style reasoning.
 
 ## Attribution
 

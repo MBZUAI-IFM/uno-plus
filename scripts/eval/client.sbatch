@@ -49,5 +49,6 @@ python -m evaluation.client > $LOGS/generation.out 2> $LOGS/generation.err; rc=$
 echo "generation rc=$rc $(date -u +%FT%TZ)"
 touch $RUN_DIR/STOP   # the server jobs shut down
 [[ $rc == 0 ]] || { tail -5 $LOGS/generation.err; exit $rc; }
-GRADER_NUM_PROCESSES=${GRADER_NUM_PROCESSES:-32} bash $REPO/scripts/eval/grade.sh $RUN_DIR $LOGS
-echo "done $(date -u +%FT%TZ)"
+GRADER_NUM_PROCESSES=${GRADER_NUM_PROCESSES:-32} bash $REPO/scripts/eval/grade.sh $RUN_DIR $LOGS; rc=$?
+echo "grading rc=$rc $(date -u +%FT%TZ)"
+exit $rc

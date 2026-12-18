@@ -1,12 +1,14 @@
 # The benchmark suite
 
-Benchmark evaluation of UNO speculative decoding served by SGLang. The engine is an external,
-swappable parameter: this repository holds only the client, the benchmark registry and the graders.
+Benchmark evaluation of UNO speculative decoding served by SGLang. The engine defaults to the one vendored in
+this repository and can be swapped per setting; the suite itself is the client, the benchmark registry, the data
+builders and the graders.
 
-## Quick start: the 8-benchmark pull suite
+## Quick start: the pull suite
 
-`scripts/<model>/eval.sh` runs **AIME-26, GPQA-Diamond, GSM8K, HumanEval, IFEval, MATH500, MBPP and
-MMLU-Pro** (`aime26 gpqa_diamond gsm8k humaneval ifeval math500 mbpp mmlu_pro`) in one shared queue.
+`scripts/<model>/eval.sh` runs its benchmarks in one shared queue. The dense K2-Horizon settings run twelve
+(`aime24 aime25 aime26 gpqa gpqa_diamond gsm8k humaneval ifeval lcbv6 math500 mbpp mmlu_pro`); the launcher
+default is eight (`aime26 gpqa_diamond gsm8k humaneval ifeval math500 mbpp mmlu_pro`).
 
     # usage: eval.sh [uno|ar] [BLOCK=8] [NODES=1]  |  eval.sh add ...  |  eval.sh grade RUN [--partial]
     bash scripts/k2h-7b/eval.sh uno 8 1                            # UNO linear, block 8
@@ -31,13 +33,14 @@ Submitting again with the same arguments resumes: finished generations are kept.
 `CLIENT_SBATCH_ARGS` / `SERVER_SBATCH_ARGS`.
 
 Client sampling (`scripts/eval/client.sbatch`): temperature 1.0, top-p 0.95, top-k 0, at most 131072
-new tokens, context 147456 (`CONTEXT_LENGTH` in the setting; 131072 for the 0.9B). Stop ids and chat-template kwargs come from the setting
+new tokens, context 147456 (`CONTEXT_LENGTH` in the setting; the 0.9B uses context 131072, at most 114688 new
+tokens and stop ids `1,64019`). Stop ids and chat-template kwargs come from the setting
 (`CLIENT_STOP_TOKEN_IDS`, `CLIENT_CHAT_TEMPLATE_KWARGS`), defaulting to K2-Horizon's.
 
 Results of a finished (or running) run:
 
-    python3 evaluation/scoring/scores.py <setting>-b8      # accuracy and TPF per benchmark
-    python3 evaluation/scoring/macro_grid.py <setting>-b8  # macro accuracy and macro TPF over the 8 benchmarks
+    python3 evaluation/scoring/scores.py <setting>-b8      # accuracy, TPF and pooled AL per benchmark
+    python3 evaluation/scoring/macro_grid.py <setting>-b8  # macro accuracy and macro TPF over the run's benchmarks
     python3 evaluation/scoring/live_tpf.py                 # TPF of runs still in flight
 
 Runs launched before the rename sit under `runs/pool-<run>/`; `scores.py` still finds them by `<run>`.
@@ -46,8 +49,9 @@ Runs launched before the rename sit under `runs/pool-<run>/`; `scores.py` still 
 
 Per benchmark, TPF = sum(output tokens) / sum(decoder forwards) over every sequence of that benchmark,
 read from the per-sequence stats in `generations.jsonl` (the same definition as the client's
-`forward_weighted_mean_sequence_tpf`). The table metric is the unweighted mean of the per-benchmark TPFs
-over the 8 benchmarks, including length-truncated sequences. A per-sequence average
+`forward_weighted_mean_sequence_tpf`). The macro metric is the unweighted mean of the per-benchmark TPFs
+over the run's benchmarks, including length-truncated sequences. The model cards report the pooled acceptance
+length, AL = 2 x sum(accepted tokens) / sum(forwards) over all benchmarks. A per-sequence average
 (`unweighted_mean_sequence_tpf`) differs by up to 35% and is not the table metric.
 
 ## Provenance
@@ -78,15 +82,16 @@ the text after `</think>`, as HumanEval already was.
 
 ## Paths
 
-Nothing is written inside the repository. Two roots, both overridable; `env.sh`
-sets them:
+Runs, logs and caches are written outside the repository. The one exception is benchmark data: the gated or
+non-redistributed sets (GPQA, GPQA-Diamond, LiveCodeBench v6) are built on first use into `evaluation/data/`
+(git-ignored), or into `DATA_ROOT_OVERRIDE` when set. The roots, all overridable; `env.sh` sets them:
 
 | variable | default | what |
 |---|---|---|
 | `UNO_REPO` | the repository root | the harness itself, for scripts that source or exec each other |
 | `UNO_EVAL_ROOT` | `$TMPDIR/uno-eval` | runs, logs and caches — point it at shared storage for real runs, never at `$HOME` |
 | `SGLANG_REPO` | `sglang` | the engine whose `python/` goes on `PYTHONPATH` |
-| `DATA_ROOT_OVERRIDE` | `evaluation/data/` | benchmark data; read by `scripts/eval/client.sbatch` only |
+| `DATA_ROOT_OVERRIDE` | `evaluation/data/` | benchmark data; read by `scripts/eval/client.sbatch` and written by `python -m evaluation.data` |
 | `NLTK_DATA` | `$UNO_EVAL_ROOT/nltk_data` | NLTK resources for the IFEval grader |
 
 Four kernel/module caches default into `$UNO_EVAL_ROOT/cache/`, so nothing is
@@ -107,7 +112,7 @@ those in `CLIENT_SBATCH_ARGS` (client and grading jobs) and `SERVER_SBATCH_ARGS`
 ## Engine
 
 The default engine is the one vendored in this repository, `sglang`
-(our `uno-unified` branch at `55098f660a`). Each setting may name another with
+(the unified Uno engine). Each setting may name another with
 `SGLANG_REPO=...; SG=$SGLANG_REPO`; one that names none gets the vendored tree. Servers run
 `PYTHONPATH=$SG/python python -m sglang.launch_server`: the sglang code comes
 from that directory, and only the compiled libraries (torch, sgl-kernel) come

@@ -158,4 +158,4 @@ for gold_index in GOLD_POSITIONS:
 
 if __name__ == "__main__":
     for gold_index in GOLD_POSITIONS:
-        build_task_file("/fsx-llm/shared/eval/datasets/lost_in_middle/kv_retrieval/kv-retrieval-300_keys.jsonl", gold_index)
+        build_task_file(os.environ["LIM_KV_RETRIEVAL_JSONL"], gold_index)

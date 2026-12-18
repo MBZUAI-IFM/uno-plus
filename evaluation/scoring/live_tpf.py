@@ -9,7 +9,7 @@ root = next((a for a in sys.argv[1:] if not a.startswith("--")), os.path.join(os
 if "--peek" in sys.argv:
     r = json.loads(next(l for f in sorted(glob.glob(f"{root}/*/*/generations.jsonl")) for l in open(f) if l.strip()))
     print("stats:", r["stats"]); print("raw:", r["raw_sglang_decode_stats"]); print("tokens:", r["output_token_count"]); sys.exit()
-BENCH = ["aime26", "gpqa_diamond", "gsm8k", "humaneval", "ifeval", "math500", "mbpp", "mmlu_pro"]
+BENCH = ["aime24", "aime25", "aime26", "gpqa", "gpqa_diamond", "gsm8k", "humaneval", "ifeval", "lcbv6", "math500", "mbpp", "mmlu_pro"]   # absent ones print "-"
 print(f"{'run':20s} {'done':>6s} " + " ".join(f"{b[:7]:>7s}" for b in BENCH) + "  pooled")
 for d in sorted(p for p in glob.glob(f"{root}/*") if os.path.exists(f"{p}/run_manifest.json")):
     cells, T, F, n = [], 0, 0, 0

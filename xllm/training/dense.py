@@ -172,11 +172,13 @@ class BBQXLLMBlockDiffConf(Config):
         assert self.backward_kl_weight >= 0.0
         assert self.tv_loss_weight >= 0.0
         tv_loss_type = _normalize_tv_loss_type(self.tv_loss_type)
-        if tv_loss_type != "uniform":
+        if tv_loss_type not in ("uniform", "position_decay"):
             raise ValueError(
-                "The dense trainer supports only "
-                "blockdiff.tv_loss_type=uniform"
+                "The dense trainer supports "
+                "blockdiff.tv_loss_type=uniform or position_decay"
             )
+        if tv_loss_type == "position_decay" and min(block_sizes or (self.block_size,)) < 2:
+            raise ValueError("blockdiff.tv_loss_type=position_decay requires block sizes >= 2")
         assert self.kl_top_k >= 0
         assert self.noise in ("uniform", "masking")
         assert self.noise_iteration_offset >= 0
@@ -530,6 +532,11 @@ def _normalize_tv_loss_type(raw_loss_type) -> str:
     return loss_type
 
 
+def _position_decay_weights(block_positions, block_size):
+    """TV row weight exp(-j / (B - 1)) for block position j (B = 8 gives exp(-j / 7))."""
+    return torch.exp(-block_positions.float() / float(int(block_size) - 1))
+
+
 def _acceptance_proxy_accumulators(per_token_l1, block_positions, block_size):
     """Return per-position overlap sums/counts from exact probability L1."""
     block_size = int(block_size)
@@ -603,7 +610,7 @@ def _validate_bbq_loss_config(bd_cfg, model_cfg=None) -> Tuple[float, float]:
     unsupported = []
     if tv_loss_weight <= 0.0:
         unsupported.append(f"blockdiff.tv_loss_weight={tv_loss_weight}")
-    if tv_loss_type != "uniform":
+    if tv_loss_type not in ("uniform", "position_decay"):
         unsupported.append(f"blockdiff.tv_loss_type={tv_loss_type!r}")
     if confidence_head_alpha < 0.0:
         unsupported.append(f"model.confidence_head_alpha={confidence_head_alpha}")
@@ -1812,8 +1819,15 @@ def compute_block_diffusion_loss(cfg, model, tokenizer, x, y, *, noise_iteration
             confidence_target_tokens,
         )
 
+    # position_decay: weight the TV row at block position j by exp(-j / (B - 1)) (B = 8 gives exp(-j / 7)),
+    # normalized by the weight mass of this rank's rows. The unweighted TV stays the logged tv_loss.
+    position_decay_tv = (
+        _normalize_tv_loss_type(getattr(cfg.blockdiff, "tv_loss_type", "uniform")) == "position_decay"
+    )
     if global_kl_count > 0:
         tv_loss_sum = torch.zeros((), device=x.device, dtype=torch.float32)
+        tv_weighted_sum = torch.zeros((), device=x.device, dtype=torch.float32)
+        tv_weight_mass = torch.zeros((), device=x.device, dtype=torch.float32)
         confidence_loss_sum = zero_loss()
         confidence_abs_error_sum = torch.zeros((), device=x.device, dtype=torch.float32)
         confidence_bias_sum = torch.zeros((), device=x.device, dtype=torch.float32)
@@ -1881,6 +1895,10 @@ def compute_block_diffusion_loss(cfg, model, tokenizer, x, y, *, noise_iteration
             recall16_hits.scatter_add_(0, recall_sample_ids, recall_hits)
             recall16_counts.scatter_add_(0, recall_sample_ids, recall_counts)
             tv_loss_sum = tv_loss_sum + tv_tokens.sum()
+            if position_decay_tv:
+                decay = _position_decay_weights(block_pos[:local_rows], cfg.blockdiff.block_size)
+                tv_weighted_sum = tv_weighted_sum + (decay * tv_tokens).sum()
+                tv_weight_mass = tv_weight_mass + decay.sum()
             if confidence_head is not None:
                 confidence_loss_sum = confidence_loss_sum + confidence_loss_tokens.sum()
                 confidence_abs_error_sum = confidence_abs_error_sum + confidence_abs_error_tokens.sum()
@@ -1898,8 +1916,14 @@ def compute_block_diffusion_loss(cfg, model, tokenizer, x, y, *, noise_iteration
                     acceptance_proxy_metrics.get(key, value.new_zeros(())) + value
                 )
         tv_loss = tv_loss_sum / max(local_kl_count, 1)
+        tv_loss_monitor = tv_loss
+        if position_decay_tv:
+            tv_loss = tv_weighted_sum / torch.where(
+                tv_weight_mass > 0, tv_weight_mass, torch.ones_like(tv_weight_mass)
+            )
     else:
         tv_loss = zero_loss()
+        tv_loss_monitor = tv_loss
         confidence_loss_sum = zero_loss()
         confidence_abs_error_sum = torch.zeros((), device=x.device, dtype=torch.float32)
         confidence_bias_sum = torch.zeros((), device=x.device, dtype=torch.float32)
@@ -1926,12 +1950,14 @@ def compute_block_diffusion_loss(cfg, model, tokenizer, x, y, *, noise_iteration
     loss = (tv_loss_weight * tv_loss + confidence_head_alpha * confidence_loss) / cp_size
     metrics = {
         "block_size": _detach_metric(cfg.blockdiff.block_size, device=loss.device),
-        "tv_loss": _detach_metric(tv_loss),
+        "tv_loss": _detach_metric(tv_loss_monitor),
         "_recall_at_16_sum": _detach_metric(recall16_sample_sum),
         "_recall_at_16_count": _detach_metric(recall16_sample_count),
         "forward_seq_len": _detach_metric(total_len, device=loss.device),
         "local_forward_seq_len": _detach_metric(q_len, device=loss.device),
     }
+    if position_decay_tv:
+        metrics["position_decay_tv_loss"] = _detach_metric(tv_loss)
     if confidence_head is not None:
         confidence_den = confidence_count.clamp_min(1.0)
         metrics.update({

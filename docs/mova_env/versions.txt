@@ -1,5 +1,5 @@
 # MoVA 16-node production environment versions
-# captured 2026-10-05T21:46:05Z on fs-mbz-cpu-002 (CPU-only login node, no GPU driver visible)
+# captured 2026-10-05 on a CPU-only node (no GPU driver visible)
 # venv: $HOME/envs/xllm-mova ; after: source scripts/env.sh
 
 ## python packages
@@ -20,7 +20,7 @@ transformers: installed (dist transformers==4.57.3)
 peft: installed (dist peft==0.17.1)
 accelerate: installed (dist accelerate==1.13.0)
 datasets: installed (dist datasets==4.2.0)
-note: flash_attn / flash_attn_3 presence checked via importlib (kernel import needs a GPU node). Production job 2586246 selected FA3: its log contains 'flash-attn 3 available: ENABLE_FLASH_ATTENTION_3=TRUE'.
+note: flash_attn / flash_attn_3 presence checked via importlib (kernel import needs a GPU node). The production run selected FA3: its log contains 'flash-attn 3 available: ENABLE_FLASH_ATTENTION_3=TRUE'.
 
 ## nvcc (after source scripts/env.sh): $HOME/envs/cuda128-home/bin/nvcc
 nvcc: NVIDIA (R) Cuda compiler driver

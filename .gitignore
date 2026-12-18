@@ -22,3 +22,8 @@ test_cyclic_noising_logic.py
 
 # project-local assistant instructions
 CLAUDE.md
+
+# built on first use from pinned public sources (python -m evaluation.data), never committed
+evaluation/data/gpqa_main.jsonl
+evaluation/data/gpqa_diamond.jsonl
+evaluation/data/lcbv6.jsonl

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# K2-Horizon 0.9B BBQ-OpenThought 4K Arrow training with vanilla rectifier
-# and staged block-size curriculum 2 -> 4 -> 8.
+# K2-Horizon 0.9B Uno-Plus training: fixed block size 8, position-weighted TV loss (w_j = exp(-j/7)),
+# vanilla causal head + confidence head, LoRA on 15 of 28 layers (skip ids below). 4 nodes x 8 GPUs, GBS 128.
 #
 # This launcher intentionally leaves site-specific Slurm account, partition,
 # and QoS unset. Pass them at sbatch time if your cluster requires them.
@@ -8,7 +8,7 @@
 # Example:
 #   sbatch scripts/k2h-0.9b/train.sh
 
-#SBATCH --job-name=k2h09b-bbq-ot-b248
+#SBATCH --job-name=k2h09b-uno-plus
 #SBATCH --nodes=4
 #SBATCH --ntasks-per-node=8
 #SBATCH --gpus-per-node=8
@@ -23,17 +23,17 @@
 
 set -euo pipefail
 
-# Locate the duo3 checkout. Under sbatch, BASH_SOURCE is Slurm's spool copy
+# Locate the repository checkout. Under sbatch, BASH_SOURCE is Slurm's spool copy
 # of this script (/var/spool/slurmd/jobN/slurm_script), so fall back to the
 # submit directory (or its parent, for submissions from scripts/). An explicit
-# DUO3_ROOT wins over both and must be a valid checkout. (MOVA_SRC is not used:
+# REPO_ROOT wins over both and must be a valid checkout. (MOVA_SRC is not used:
 # an older env.sh exports it for a different checkout.)
-resolve_duo3_root() {
+resolve_repo_root() {
   local marker="xllm/training" candidate
-  if [[ -n "${DUO3_ROOT:-}" ]]; then
-    candidate="${DUO3_ROOT}"
+  if [[ -n "${REPO_ROOT:-}" ]]; then
+    candidate="${REPO_ROOT}"
     if [[ ! -d "${candidate}/${marker}" ]]; then
-      echo "DUO3_ROOT=${candidate} does not contain ${marker}" >&2
+      echo "REPO_ROOT=${candidate} does not contain ${marker}" >&2
       return 1
     fi
     (cd "${candidate}" && pwd)
@@ -46,14 +46,14 @@ resolve_duo3_root() {
       return
     fi
   done
-  echo "Cannot locate the duo3 checkout (no ${marker} next to this script" \
-    "or under SLURM_SUBMIT_DIR=${SLURM_SUBMIT_DIR:-unset}); set DUO3_ROOT" >&2
+  echo "Cannot locate the repository checkout (no ${marker} next to this script" \
+    "or under SLURM_SUBMIT_DIR=${SLURM_SUBMIT_DIR:-unset}); set REPO_ROOT" >&2
   return 1
 }
-DUO3_ROOT="$(resolve_duo3_root)"
+REPO_ROOT="$(resolve_repo_root)"
 
 PYTHON="${PYTHON:-python}"
-TRAINER="${TRAINER:-${DUO3_ROOT}/train_dense.py}"
+TRAINER="${TRAINER:-${REPO_ROOT}/train_dense.py}"
 DRY_RUN="${BBQ_DRY_RUN:-0}"
 JOB_ID="${SLURM_JOB_ID:-local}"
 
@@ -71,6 +71,8 @@ SAVE_ROOT="${SAVE_ROOT:-}"
 MODEL_NAME="${MODEL_NAME:-k2aurora-1B-yarn}"
 RECTIFIER_TYPE="${RECTIFIER_TYPE:-vanilla}"
 LORA_RANK="${LORA_RANK:-128}"
+# LoRA on 15 of 28 layers: these 13 layers keep the frozen base weights (the released adapter uses the same ids).
+LORA_SKIP_LAYER_IDS="${LORA_SKIP_LAYER_IDS:-1,3,5,7,9,11,13,15,17,19,21,23,25}"
 LORA_ALPHA="${LORA_ALPHA:-2048}"
 CONFIDENCE_ALPHA="${CONFIDENCE_ALPHA:-1.0}"
 GLOBAL_BATCH_SIZE="${GLOBAL_BATCH_SIZE:-128}"
@@ -96,7 +98,7 @@ esac
 
 WANDB_PROJECT="${WANDB_PROJECT:-Jacobi-Diffusion}"
 WANDB_ENTITY="${WANDB_ENTITY:-}"
-RUN_NAME="${RUN_NAME:-k2h09b-bbq-ot-lora-b248-${RECTIFIER_TYPE}-r${LORA_RANK}-gbs${GLOBAL_BATCH_SIZE}-${JOB_ID}}"
+RUN_NAME="${RUN_NAME:-k2h09b-uno-plus-lora-b8pos-${RECTIFIER_TYPE}-r${LORA_RANK}-gbs${GLOBAL_BATCH_SIZE}-${JOB_ID}}"
 SAVE="${SAVE:-${SAVE_ROOT}/${RUN_NAME}}"
 
 NODES="${SLURM_JOB_NUM_NODES:-${NODES:-4}}"
@@ -131,7 +133,7 @@ if [[ "${DRY_RUN}" != "1" ]]; then
   fi
 fi
 
-export PYTHONPATH="${DUO3_ROOT}${PYTHONPATH:+:${PYTHONPATH}}"
+export PYTHONPATH="${REPO_ROOT}${PYTHONPATH:+:${PYTHONPATH}}"
 export PYTHONNOUSERSITE=1
 export OMP_NUM_THREADS=1
 export TOKENIZERS_PARALLELISM=false
@@ -167,7 +169,7 @@ if [[ "${DRY_RUN}" != "1" ]]; then
   mkdir -p "${SAVE}" "${WANDB_DIR}"
 fi
 
-cd "${DUO3_ROOT}"
+cd "${REPO_ROOT}"
 
 COMMAND=(srun -u --label --kill-on-bad-exit=1
   --nodes="${NODES}" --ntasks="${WORLD}" --ntasks-per-node=8
@@ -181,14 +183,14 @@ COMMAND=(srun -u --label --kill-on-bad-exit=1
   --model.confidence_head_detach_features true
   --model.confidence_head_seed 42
   --model.lora_rank "${LORA_RANK}" --model.lora_alpha "${LORA_ALPHA}" --model.lora_dropout 0.0
-  --model.lora_targets wq,wk,wv,wo,fc1,fc2,fc3
+  --model.lora_targets wq,wk,wv,wo,fc1,fc2,fc3 --model.lora_skip_layer_ids "$LORA_SKIP_LAYER_IDS"
   --model.lora_freeze_base true --model.lora_train_bias none
   --base_model_dir "${BASE_MODEL_DIR}" --base_model_load_optimizer false
-  --blockdiff.enabled true --blockdiff.block_size 2 --blockdiff.block_size_choices 2,4,8
+  --blockdiff.enabled true --blockdiff.block_size 8 --blockdiff.block_size_choices 8
   --blockdiff.block_size_schedule staged --blockdiff.reset_optimizer_each_stage true
   --blockdiff.noise uniform --blockdiff.noise_iteration_offset 0 --blockdiff.loss_auto_balance false
   --blockdiff.forward_kl_weight 0.0 --blockdiff.backward_kl_weight 0.0 --blockdiff.tv_loss_weight 1.0
-  --blockdiff.tv_loss_type uniform --blockdiff.ce_alpha_scale 1.0 --blockdiff.ce_alpha 0.0
+  --blockdiff.tv_loss_type position_decay --blockdiff.ce_alpha_scale 1.0 --blockdiff.ce_alpha 0.0
   --blockdiff.ce_target label --blockdiff.alpha_balance_kl active --blockdiff.kl_position_weight_gamma 0.0
   --blockdiff.kl_teacher_base_model true --blockdiff.selective_logits_chunk_size 256
   --blockdiff.checkpoint_kl_loss false
@@ -209,8 +211,10 @@ COMMAND=(srun -u --label --kill-on-bad-exit=1
   --log_freq 1 --dump_freq 0 --checkpoint_steps "${CHECKPOINT_STEPS}"
   --keep_n_last_checkpoints -1 --async_checkpointing false --save_optimizer_state true
   --log_wandb "${LOG_WANDB}" --wandb_project "${WANDB_PROJECT}"
-  --wandb_entity "${WANDB_ENTITY}" --wandb_name "${RUN_NAME}"
+  --wandb_name "${RUN_NAME}"
   --disable_workers_print true --dump_dir "${SAVE}")
+# W&B entity only when set: an empty --wandb_entity would override the user's W&B default
+[[ -n "${WANDB_ENTITY}" ]] && COMMAND+=(--wandb_entity "${WANDB_ENTITY}")
 
 if [[ "${DRY_RUN}" == "1" ]]; then
   printf 'nodes=%s world=%s micro_batch=%s grad_accum=%s global_batch=%s\n' \

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Example launcher for BBQ-OpenThought 4K Arrow training with the vanilla
-# rectifier and a staged block-size curriculum: 2 -> 4 -> 8.
+# K2-Horizon 7B Uno-Plus training: fixed block size 8, position-weighted TV loss (w_j = exp(-j/7)),
+# vanilla causal head + confidence head, LoRA on 18 of 36 layers (skip ids below). 8 nodes x 8 GPUs, GBS 128.
 #
 # This file intentionally leaves site-specific Slurm routing unset. Add
 # --partition/--account/--qos at sbatch time if your cluster requires them.
@@ -13,8 +13,8 @@
 #   sbatch --export=ALL,ADAPTER_INIT=pissa,SAVE_ROOT=/path/to/runs \
 #     scripts/k2h-7b/train.sh
 
-#SBATCH --job-name=bbq-ot-b248
-#SBATCH --nodes=16
+#SBATCH --job-name=k2h7b-uno-plus
+#SBATCH --nodes=8
 #SBATCH --ntasks-per-node=8
 #SBATCH --gpus-per-node=8
 #SBATCH --constraint=nvidia_h200
@@ -28,17 +28,17 @@
 
 set -euo pipefail
 
-# Locate the duo3 checkout. Under sbatch, BASH_SOURCE is Slurm's spool copy
+# Locate the repository checkout. Under sbatch, BASH_SOURCE is Slurm's spool copy
 # of this script (/var/spool/slurmd/jobN/slurm_script), so fall back to the
 # submit directory (or its parent, for submissions from scripts/). An explicit
-# DUO3_ROOT wins over both and must be a valid checkout. (MOVA_SRC is not used:
+# REPO_ROOT wins over both and must be a valid checkout. (MOVA_SRC is not used:
 # an older env.sh exports it for a different checkout.)
-resolve_duo3_root() {
+resolve_repo_root() {
   local marker="xllm/training" candidate
-  if [[ -n "${DUO3_ROOT:-}" ]]; then
-    candidate="${DUO3_ROOT}"
+  if [[ -n "${REPO_ROOT:-}" ]]; then
+    candidate="${REPO_ROOT}"
     if [[ ! -d "${candidate}/${marker}" ]]; then
-      echo "DUO3_ROOT=${candidate} does not contain ${marker}" >&2
+      echo "REPO_ROOT=${candidate} does not contain ${marker}" >&2
       return 1
     fi
     (cd "${candidate}" && pwd)
@@ -51,16 +51,18 @@ resolve_duo3_root() {
       return
     fi
   done
-  echo "Cannot locate the duo3 checkout (no ${marker} next to this script" \
-    "or under SLURM_SUBMIT_DIR=${SLURM_SUBMIT_DIR:-unset}); set DUO3_ROOT" >&2
+  echo "Cannot locate the repository checkout (no ${marker} next to this script" \
+    "or under SLURM_SUBMIT_DIR=${SLURM_SUBMIT_DIR:-unset}); set REPO_ROOT" >&2
   return 1
 }
-DUO3_ROOT="$(resolve_duo3_root)"
+REPO_ROOT="$(resolve_repo_root)"
 
 MODE="${MODE:-train}"                 # train or bench
 ADAPTER_INIT="${ADAPTER_INIT:-lora}"   # lora or pissa
 RECTIFIER_TYPE="${RECTIFIER_TYPE:-vanilla}"
 LORA_RANK="${LORA_RANK:-128}"
+# LoRA on 18 of 36 layers: these 18 layers keep the frozen base weights (the released adapters use the same ids).
+LORA_SKIP_LAYER_IDS="${LORA_SKIP_LAYER_IDS:-1,3,5,7,9,11,13,15,17,19,21,23,25,27,29,31,32,33}"
 LORA_ALPHA="${LORA_ALPHA:-$((LORA_RANK * 16))}"
 CONFIDENCE_ALPHA="${CONFIDENCE_ALPHA:-1.0}"
 JOB_ID="${SLURM_JOB_ID:-local}"
@@ -73,14 +75,14 @@ BASE_MODEL_DIR="${BASE_MODEL_DIR:-}"
 TOKENIZER_PATH="${TOKENIZER_PATH:-}"
 PYTHON="${PYTHON:-python}"
 
-# The checked-in duo3 trainer currently supports standard LoRA. Until PiSSA is
-# merged into duo3, point PiSSA runs at a validated PiSSA-capable checkout with
+# The checked-in trainer currently supports standard LoRA. Until PiSSA is
+# merged into this trainer, point PiSSA runs at a validated PiSSA-capable checkout with
 # PISSA_SOURCE_ROOT.
 PISSA_SOURCE_ROOT="${PISSA_SOURCE_ROOT:-}"
 
 case "$ADAPTER_INIT" in
   lora)
-    SOURCE_ROOT="${SOURCE_ROOT:-$DUO3_ROOT}"
+    SOURCE_ROOT="${SOURCE_ROOT:-$REPO_ROOT}"
     LORA_INIT_ARGS=()
     ;;
   pissa)
@@ -104,7 +106,7 @@ case "$MODE" in
     ;;
   train)
     STEPS="${STEPS:-9375}"
-    CHECKPOINT_STEPS="${CHECKPOINT_STEPS:-100,1000,2000,3000,3125,4000,5000,6000,6250,7000,8000,9000,9375}"
+    CHECKPOINT_STEPS="${CHECKPOINT_STEPS:-3125,6250,9375}"
     LOG_WANDB="${LOG_WANDB:-false}"
     ;;
   *)
@@ -116,7 +118,7 @@ WANDB_PROJECT="${WANDB_PROJECT:-Jacobi-Diffusion}"
 WANDB_ENTITY="${WANDB_ENTITY:-}"
 WANDB_NAME_PREFIX="${WANDB_NAME_PREFIX:-}"
 
-RUN_NAME="${RUN_NAME:-bbq-ot-${ADAPTER_INIT}-b248-${RECTIFIER_TYPE}-r${LORA_RANK}-conf${CONFIDENCE_ALPHA}-${JOB_ID}}"
+RUN_NAME="${RUN_NAME:-k2h7b-uno-plus-${ADAPTER_INIT}-b8pos-${RECTIFIER_TYPE}-r${LORA_RANK}-conf${CONFIDENCE_ALPHA}-${JOB_ID}}"
 SAVE_ROOT="${SAVE_ROOT:-${BBQ_OT_ROOT:+$BBQ_OT_ROOT/training_examples}}"
 SAVE="${SAVE:-$SAVE_ROOT/$RUN_NAME}"
 
@@ -126,12 +128,12 @@ SAVE="${SAVE:-$SAVE_ROOT/$RUN_NAME}"
 : "${TOKENIZER_PATH:?Set TOKENIZER_PATH}"
 : "${SAVE_ROOT:?Set SAVE_ROOT, or set BBQ_OT_ROOT}"
 
-if [[ "${SLURM_NNODES:-16}" != "16" ]]; then
-  echo "This example is configured for 16 nodes; got SLURM_NNODES=${SLURM_NNODES:-unset}" >&2
+if [[ "${SLURM_NNODES:-8}" != "8" ]]; then
+  echo "This example is configured for 8 nodes; got SLURM_NNODES=${SLURM_NNODES:-unset}" >&2
   exit 2
 fi
-if [[ "${SLURM_NTASKS:-128}" != "128" ]]; then
-  echo "This example is configured for 128 tasks; got SLURM_NTASKS=${SLURM_NTASKS:-unset}" >&2
+if [[ "${SLURM_NTASKS:-64}" != "64" ]]; then
+  echo "This example is configured for 64 tasks; got SLURM_NTASKS=${SLURM_NTASKS:-unset}" >&2
   exit 2
 fi
 if [[ "$RECTIFIER_TYPE" != "vanilla" ]]; then
@@ -198,7 +200,7 @@ COMMAND=(srun -u --label --kill-on-bad-exit=1 "$PYTHON" -u "$TRAINER" \
   --model.rope_head_dim 128 --model.rope_scaling_factor 1.0 \
   --model.rope_original_max_position_embeddings 0 --model.rope_attention_factor 1.0 \
   --model.rope_beta_fast 32.0 --model.rope_beta_slow 1.0 --model.rope_truncate true \
-  --model.chunk_size 64 --model.fused_block false --model.layerwise_ckpt false \
+  --model.chunk_size 64 --model.fused_block false --model.layerwise_ckpt true \
   --model.rectifier_type "$RECTIFIER_TYPE" --model.rectifier_rank 256 --model.rectifier_seed 42 \
   --model.confidence_head_alpha "$CONFIDENCE_ALPHA" \
   --model.confidence_head_with_rectifier true \
@@ -206,23 +208,23 @@ COMMAND=(srun -u --label --kill-on-bad-exit=1 "$PYTHON" -u "$TRAINER" \
   --model.confidence_head_seed 42 \
   --model.lora_rank "$LORA_RANK" "${LORA_INIT_ARGS[@]}" \
   --model.lora_alpha "$LORA_ALPHA" --model.lora_dropout 0.0 \
-  --model.lora_targets wq,wk,wv,wo,fc1,fc2,fc3 \
+  --model.lora_targets wq,wk,wv,wo,fc1,fc2,fc3 --model.lora_skip_layer_ids "$LORA_SKIP_LAYER_IDS" \
   --model.lora_freeze_base true --model.lora_train_bias none \
   --base_model_dir "$BASE_MODEL_DIR" --base_model_load_optimizer false \
-  --blockdiff.enabled true --blockdiff.block_size 2 --blockdiff.block_size_choices 2,4,8 \
+  --blockdiff.enabled true --blockdiff.block_size 8 --blockdiff.block_size_choices 8 \
   --blockdiff.block_size_schedule staged --blockdiff.reset_optimizer_each_stage true \
   --blockdiff.noise uniform --blockdiff.noise_iteration_offset 0 --blockdiff.loss_auto_balance false \
   --blockdiff.forward_kl_weight 0.0 --blockdiff.backward_kl_weight 0.0 --blockdiff.tv_loss_weight 1.0 \
-  --blockdiff.tv_loss_type uniform --blockdiff.ce_alpha_scale 1.0 --blockdiff.ce_alpha 0.0 \
+  --blockdiff.tv_loss_type position_decay --blockdiff.ce_alpha_scale 1.0 --blockdiff.ce_alpha 0.0 \
   --blockdiff.ce_target label --blockdiff.alpha_balance_kl active --blockdiff.kl_position_weight_gamma 0.0 \
   --blockdiff.kl_teacher_base_model true --blockdiff.selective_logits_chunk_size 256 \
-  --blockdiff.checkpoint_kl_loss false \
+  --blockdiff.checkpoint_kl_loss true \
   --iter_type arrow --iter_arrow.data_dir "$DATA_DIR" \
   --iter_arrow.shuffle_shards false --iter_arrow.shuffle_seed 42 \
   --tokenizer.path "$TOKENIZER_PATH" --tokenizer.type huggingface \
-  --seq_len 4096 --batch_size 1 --gradient_accumulation_steps 1 \
+  --seq_len 4096 --batch_size 2 --gradient_accumulation_steps 1 \
   --steps "$STEPS" --seed 42 --dtype bf16 --deterministic false \
-  --context_parallel_size 1 --model_parallel_size 1 --fully_sharded_size 128 \
+  --context_parallel_size 1 --model_parallel_size 1 --fully_sharded_size 64 \
   --reshard_after_forward false --forward_prefetch false \
   --optim.lr 5e-5 --optim.scheduler constant --optim.warmup 100 \
   --optim.lr_init_ratio 0.0001 --optim.lr_end_ratio 1.0 \
@@ -234,8 +236,10 @@ COMMAND=(srun -u --label --kill-on-bad-exit=1 "$PYTHON" -u "$TRAINER" \
   --log_freq 1 --dump_freq 0 --checkpoint_steps "$CHECKPOINT_STEPS" \
   --keep_n_last_checkpoints -1 --async_checkpointing false --save_optimizer_state true \
   --log_wandb "$LOG_WANDB" --wandb_project "$WANDB_PROJECT" \
-  --wandb_entity "$WANDB_ENTITY" --wandb_name "${WANDB_NAME_PREFIX}${RUN_NAME}" \
+  --wandb_name "${WANDB_NAME_PREFIX}${RUN_NAME}" \
   --disable_workers_print true --dump_dir "$SAVE")
+# W&B entity only when set: an empty --wandb_entity would override the user's W&B default
+[[ -n "${WANDB_ENTITY}" ]] && COMMAND+=(--wandb_entity "${WANDB_ENTITY}")
 
 if [[ "$DRY_RUN" == "1" ]]; then
   printf '%q ' "${COMMAND[@]}"

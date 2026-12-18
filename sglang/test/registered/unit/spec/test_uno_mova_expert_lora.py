@@ -1,6 +1,6 @@
 """UNO's MoVA routed FFN-expert LoRA through the Triton MoE hooks.
 
-The reference is the HF adapter's semantics (duo3 ``k2h_adapter.py``): one LoRA per
+The reference is the HF adapter's semantics (``k2h_adapter.py``): one LoRA per
 projection shared by every routed expert, each selected expert computing
 ``down(silu(gate(x)) * up(x))`` with its LoRA'd projections, weighted by the
 routing weight; UNO draft rows only.

@@ -38,10 +38,10 @@ sbatch --export=ALL scripts/mova-36b/train.sh
 
 ## K2-Horizon Dense OpenThoughts
 
-`scripts/k2h-7b/train.sh` is an example launcher for dense
-K2-Horizon models (`0.9B` / `3.7B` / `7B`) using the vanilla rectifier and a staged
-block-size curriculum (`2 -> 4 -> 8`). It requires explicit model, tokenizer, data,
-and save locations:
+`scripts/k2h-{0.9b,3.7b,7b}/train.sh` carry the released Uno-Plus recipe for the dense
+K2-Horizon models: fixed block size 8, position-weighted TV loss, the causal head with the
+confidence head, and skip-layer LoRA on about half of the layers. Each requires explicit
+model, tokenizer, data, and save locations:
 
 ```bash
 DATA_ROOT="$ARROW_ROOT" \
@@ -75,7 +75,8 @@ TP width; see `xllm/bridges/k2h375b/convert_hf_k2h375b_to_xllm.py`.
 |---|---|
 | `--model.rectifier_type vanilla` + `--model.rectifier_rank 256` | Enables the low-rank rectifier head over draft hidden states |
 | `--model.confidence_head_alpha` | Weight on the auxiliary acceptance-confidence head (`0.0` = off) |
-| `--blockdiff.block_size_choices 2,4,8` + `--blockdiff.block_size_schedule staged` | Progressive block-size curriculum (`2 -> 4 -> 8`) |
+| `--blockdiff.block_size 8` + `--blockdiff.block_size_choices 8` | Fixed draft block size (the released dense recipe). `2,4,8` + `--blockdiff.block_size_schedule staged` gives a block-size curriculum instead |
+| `--blockdiff.tv_loss_type position_decay` | Weights the TV loss at block position `j` by `exp(-j/(B-1))`, so early positions, which gate acceptance, count most (`uniform` = equal weights) |
 | `--blockdiff.reset_optimizer_each_stage` | Resets Adam moments at each curriculum stage boundary |
 | `--blockdiff.tv_loss_weight` | Weight on the full-vocabulary total-variation (TV) distillation loss |
 | `--blockdiff.router_kl_weight` | MoE/MoVA router distillation weight (`KL(clean \|\| draft)` prior to top-k; `0` = off). MoVA/375B trainer only |

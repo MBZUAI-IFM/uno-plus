@@ -8,7 +8,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # sbatch runs a spool copy of the launcher, which cannot find the checkout
 # from its own path; pass it explicitly (sbatch exports the environment).
-export DUO3_ROOT="${DUO3_ROOT:-$(cd "${SCRIPT_DIR}/../.." && pwd)}"
+export REPO_ROOT="${REPO_ROOT:-$(cd "${SCRIPT_DIR}/../.." && pwd)}"
 export MOVA_ROUTER_KL_WEIGHT="${MOVA_ROUTER_KL_WEIGHT:-8.259085583502024}"
 export MOVA_ROUTER_KL_TEMPERATURE="${MOVA_ROUTER_KL_TEMPERATURE:-1.0}"
 
@@ -17,7 +17,7 @@ export MOVA_ROUTER_KL_TEMPERATURE="${MOVA_ROUTER_KL_TEMPERATURE:-1.0}"
 if [[ "${MOVA_DRY_RUN:-0}" == "1" ]]; then
   printf 'would submit: sbatch'
   printf ' %q' "$@" "${SCRIPT_DIR}/train.sh"
-  printf '\n  DUO3_ROOT=%s\n' "${DUO3_ROOT}"
+  printf '\n  REPO_ROOT=%s\n' "${REPO_ROOT}"
   printf '  MOVA_ROUTER_KL_WEIGHT=%s MOVA_ROUTER_KL_TEMPERATURE=%s\n' \
     "${MOVA_ROUTER_KL_WEIGHT}" "${MOVA_ROUTER_KL_TEMPERATURE}"
   printf '  train_mova.py (via %s)\n' "${SCRIPT_DIR}/train.sh"

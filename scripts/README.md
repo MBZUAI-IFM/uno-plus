@@ -4,7 +4,7 @@ Every launcher in the repository lives here. Shared by all models:
 
 | | |
 | --- | --- |
-| [`env.sh`](env.sh) | the runtime environment every launcher sources |
+| [`env.sh`](env.sh) | training environment setup; `source scripts/env.sh` before launching |
 | [`build_env.sbatch`](build_env.sbatch) | builds that environment from scratch |
 | [`serve.sh`](serve.sh) | starts [`sglang`](../sglang) on an exported base + adapter; the per-model `serve.sh` calls it with that model's flags |
 | [`eval/`](eval) | the accuracy-suite jobs behind every `eval.sh`: `launch.sh` submits them, `client.sbatch` dispatches the questions and grades, `serve_node.sbatch` + `lib_servers.sh` run the servers, `grade.sh` / `grade.sbatch` grade |
@@ -17,20 +17,20 @@ files, so the commands only differ in the path:
 | --- | --- |
 | `train.sh` | the full training recipe for that model, as a Slurm batch script |
 | `serve.sh` | start [`sglang`](../sglang) on an exported base + adapter, with that model's server flags |
-| `eval.sh` | run the eight-benchmark accuracy suite against that server |
+| `eval.sh` | run the benchmark suite against that server (12 benchmarks for the dense K2-Horizon models, 8 for MoVA and 375B) |
 | `eval.env` | the server and client settings `eval.sh` uses |
 
 | folder | base | train | eval config |
 | --- | --- | --- | --- |
 | [`k2h-0.9b/`](k2h-0.9b) | K2-Horizon 0.9B, dense, static YaRN | 4 nodes | [`k2h-0.9b/eval.env`](k2h-0.9b/eval.env) |
 | [`k2h-3.7b/`](k2h-3.7b) | K2-Horizon 3.7B, dense | 8 nodes | [`k2h-3.7b/eval.env`](k2h-3.7b/eval.env) |
-| [`k2h-7b/`](k2h-7b) | K2-Horizon 7B, dense | 16 nodes | [`k2h-7b/eval.env`](k2h-7b/eval.env) |
+| [`k2h-7b/`](k2h-7b) | K2-Horizon 7B, dense | 8 nodes | [`k2h-7b/eval.env`](k2h-7b/eval.env) |
 | [`mova-36b/`](mova-36b) | MoVA 36B-A4B, 100 routed FFN + 64 value experts | 16 nodes, 3 variants | [`mova-36b/eval.env`](mova-36b/eval.env) |
 | [`k2h-375b/`](k2h-375b) | K2-Horizon 375B-A23B, 192 routed FFN experts | 16 nodes | [`k2h-375b/eval.env`](k2h-375b/eval.env) |
 
-Every model trains on the same objective with the same block-size curriculum
-(2 → 4 → 8); what differs is the base, the node count and, for the MoE bases,
-which modules the adapter covers.
+The dense K2-Horizon models train at a fixed block size of 8 with a position-weighted loss; the MoVA and
+375B recipes use the 2 → 4 → 8 block-size curriculum. What else differs is the base, the node count and, for
+the MoE bases, which modules the adapter covers.
 
 ## The three steps
 

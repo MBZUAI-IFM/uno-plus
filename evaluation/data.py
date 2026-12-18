@@ -555,3 +555,21 @@ def prepare_all_benchmark_data(
         )
         for name in selected
     }
+
+
+def main(argv: list[str] | None = None) -> int:
+    """`python -m evaluation.data [BENCHMARK ...]`: build every missing benchmark file from its pinned public
+    source (default: all registered benchmarks) into $DATA_ROOT_OVERRIDE, else evaluation/data/ (the directory the
+    client reads). Files that exist with the expected row count are kept."""
+    import os
+    import sys
+
+    names = (argv if argv is not None else sys.argv[1:]) or None
+    root = Path(os.environ["DATA_ROOT_OVERRIDE"]) if os.environ.get("DATA_ROOT_OVERRIDE") else DEFAULT_DATA_ROOT
+    for name, path in prepare_all_benchmark_data(names, output_dir=root).items():
+        print(f"{name}: {path}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

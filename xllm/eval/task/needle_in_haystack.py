@@ -240,10 +240,9 @@ for ctx_length in CONTEXT_LENGTHS:
 
 if __name__ == "__main__":
     np.random.seed(42)
-    tokenizer_path = "/home/xuezhema/explore/datasets/tokenizers/llama2/tokenizer_final_32k.minus_inf_ws.model"
+    tokenizer_path = os.environ["NIAH_TOKENIZER"]
     tokenizer = build_tokenizer(TokenizerConf(path=tokenizer_path, type="llama2"))
-    docs_path = "/home/xuezhema/explore/datasets/long_eval/needle/essays"
-    build_task(docs_path, tokenizer, "/home/xuezhema/explore/datasets/long_eval/needle_in_haystack")
+    docs_path = os.environ["NIAH_DOCS"]
+    build_task(docs_path, tokenizer, os.environ["NIAH_OUT"])
 
     # fire.Fire(visualize_results)
-    # python -m src.eval.task.needle_in_haystack --resdir /fsx-llm/xwhan/xldumps/lcx/needle/longllama_100k_7b_sparse/results.json --savedir ./debug/longllama_100k_sparse.png

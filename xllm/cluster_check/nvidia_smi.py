@@ -25,7 +25,6 @@ def parse_nvidia_smi_q(cmd_out: CommandOutput, warning_threshold: int) -> EccErr
         for match in regex.finditer(cmd_out.raw_output):
             this_error_count = int(match.groupdict()["error"])
             # Sometimes it's reported as UINT64_MAX, which later causes overflow.
-            # https://fb.workplace.com/groups/3806824396103072/posts/5765106760274816
             if this_error_count == 2**64 - 1:
                 logger.warning(
                     f"Unbelievably high ECC Errors found for host {cmd_out.hostname}, capping at {warning_threshold}"

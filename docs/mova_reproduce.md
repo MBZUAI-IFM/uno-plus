@@ -7,17 +7,13 @@
 > from, reading model, data, and output directories relative to `H=${PROD_HOME:-$HOME}`.
 
 
-The production run (MoVA-36B block-diffusion LoRA, 16 nodes x 8 H200, 9375 steps,
-last job 2586246) is pinned by three things: code, launcher, environment.
+The production run (MoVA-36B block-diffusion LoRA, 16 nodes x 8 H200, 9375 steps)
+is pinned by three things: code, launcher, environment.
 
 ## Code
 
-- Repo: https://github.com/s-sahoo/duo3
-- Branch: `mova-prod16-snapshot`
-- Commit: `3ce95a1119d17ace7cbc878c7043979f8bc54548`
-  (= `hf-bbq-trainer@6d20bda` plus the four working-tree edits production ran with:
-  `scripts/mova-36b/train.sh`, `train_mova_xllm_lora_sharded.py` (now `xllm/training/mova.py`),
-  `xllm/distributed/slurm.py`, `xllm/models/build.py`. Cleaned-up versions are in PR #2.)
+- This repository: `scripts/mova-36b/train.sh`, `xllm/training/mova.py`, `xllm/distributed/slurm.py` and
+  `xllm/models/build.py` are the code the production run used.
 - `scripts/env.sh` sets `MOVA_SRC` and `PYTHONPATH` to the repository checkout automatically.
 
 ## Launcher
@@ -44,7 +40,7 @@ last job 2586246) is pinned by three things: code, launcher, environment.
 
 W&B: the launcher optionally reads an API key from `~/.config/wandb/api.key` at run time
 (override: `PROD_WANDB_KEY_FILE`); the key is not stored in this repo.
-Entity/project default to `mbzuai-llm` / `dllms`.
+Set the W&B entity with `PROD_WANDB_ENTITY` (default: your W&B default entity) and the project with `PROD_WANDB_PROJECT`.
 
 ## Environment
 
@@ -61,7 +57,7 @@ Entity/project default to `mbzuai-llm` / `dllms`.
   The wheel is kept, untracked, at
   `fa3_wheels/flash_attn_3-3.0.0-cp310-abi3-linux_x86_64.whl`
   (sha256 `38586afef8214c69986f7b014417cc511c3747cfcba1f6cc8c8a105049a1dce5`).
-  Production selected FA3 (`ENABLE_FLASH_ATTENTION_3=TRUE` in job 2586246's log).
+  Production selected FA3 (`ENABLE_FLASH_ATTENTION_3=TRUE` in its log).
 - `docs/mova_env/versions.txt` records python, torch, CUDA, cuDNN, NCCL, triton,
   flash-attn, nvcc and gcc versions. Verify a rebuilt env with `bash scripts/env.sh --doctor`
   (the doctor) on a GPU node.

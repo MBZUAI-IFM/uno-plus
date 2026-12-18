@@ -11,18 +11,30 @@ export GRADER_NUM_PROCESSES=${GRADER_NUM_PROCESSES:-$(( PARTIAL ? 32 : 64 ))}
 GRADE_PY=${GRADE_PY:-python3}
 export NLTK_DATA=${NLTK_DATA:-$UNO_EVAL_ROOT/nltk_data}
 export PYTHONPATH=${PYTHONPATH:-$UNO_REPO}
-$GRADE_PY - "$RUN_DIR" "$PARTIAL" <<'PY' | while IFS=$'\t' read -r benchmark data; do
+# The loop's stdin is the benchmark list, so every command inside reads </dev/null (a grader that reads stdin would
+# otherwise swallow the remaining benchmarks); the script exits non-zero if any grader fails.
+$GRADE_PY - "$RUN_DIR" "$PARTIAL" <<'PY' | { fail=0; while IFS=$'\t' read -r benchmark data; do
 import json, sys
 from pathlib import Path
 run, partial = Path(sys.argv[1]), sys.argv[2] == "1"
-for b in json.load(open(run / "run_manifest.json"))["benchmarks"]:
+m = json.load(open(run / "run_manifest.json"))
+if not m.get("benchmarks"):
+    print("manifest lists no benchmarks", file=sys.stderr); print("NONE\tINCOMPLETE")
+for b in m.get("benchmarks") or []:
     path = run / b["name"] / "generations.jsonl"
+    want = b["rows"] * m.get("num_samples", 1)   # rows counts problems; each problem has num_samples generations
+    ids = [json.loads(line).get("id") for line in path.open() if line.strip()] if path.exists() else []
+    # complete = exactly `want` distinct generation ids (duplicated or missing samples are not complete)
+    done = len(ids) if len(set(ids)) == len(ids) and None not in ids else -1
     if not partial:
+        if done != want:   # a full grading run needs every generation exactly once
+            print(f"incomplete: {b['name']} has {done} of {want} generations", file=sys.stderr)
+            print(f'{b["name"]}\tINCOMPLETE')
+            continue
         print(f'{b["name"]}\t{b["data"]}')
         continue
     from evaluation.suite import _aggregate_rows, _load_records, _write_json
-    done = sum(1 for line in path.open() if line.strip()) if path.exists() else 0
-    if done == b["rows"]:
+    if done == want:
         summary = path.with_name("generation_summary.json")
         if not summary.exists():  # the suite writes it only once every benchmark has finished
             _write_json(summary, {"benchmark": b["name"], "task": b["task"], "data": b["data"], "output": str(path),
@@ -30,10 +42,11 @@ for b in json.load(open(run / "run_manifest.json"))["benchmarks"]:
         print(f'{b["name"]}\t{b["data"]}')
 PY
   d=$RUN_DIR/$benchmark
-  [[ -s $d/generations.jsonl ]] || { echo "skip $benchmark (no generations)"; continue; }
+  [[ $data == INCOMPLETE ]] && { echo "incomplete generations for $benchmark"; fail=1; continue; }
+  [[ -s $d/generations.jsonl ]] || { echo "no generations for $benchmark"; (( PARTIAL )) || fail=1; continue; }
   $GRADE_PY -m evaluation.score_generations --benchmark "$benchmark" --data "$data" \
     --generations "$d/generations.jsonl" --grades "$d/grades.jsonl" --scores "$d/scores.json" \
     --generation-summary "$d/generation_summary.json" --grader-num-processes "$GRADER_NUM_PROCESSES" \
-    > "$LOGS/grade-$benchmark.out" 2> "$LOGS/grade-$benchmark.err"
-  echo "graded $benchmark rc=$?"
-done
+    < /dev/null > "$LOGS/grade-$benchmark.out" 2> "$LOGS/grade-$benchmark.err"
+  rc=$?; echo "graded $benchmark rc=$rc"; [[ $rc == 0 ]] || fail=1
+done; exit $fail; }

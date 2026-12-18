@@ -1,6 +1,6 @@
 """Input-aligned Arrow rows with exact next-row checkpoint cursors.
 
-Unlike the historical duo3 iterator, positions name the NEXT global row,
+Unlike the original arrow iterator, positions name the NEXT global row,
 not the last row yielded. Global row striding works with any shard count
 and does not change the global examples consumed when DP size changes.
 

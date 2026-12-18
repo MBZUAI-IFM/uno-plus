@@ -9,6 +9,8 @@ Improved Training Recipes for Diffusion-augmented LLMs
 <p align="center">
   <a href="https://lingjiechen2.github.io"><b>Lingjie Chen</b></a><sup>1,2</sup>,
   <a href="https://sites.google.com/view/chunsanhong">Chunsan Hong</a><sup>1,3</sup>,
+  Ben Caffee<sup>1</sup>,
+  <a href="https://j-geuter.github.io">Jonathan Geuter</a><sup>4</sup>,
   <a href="http://tonghanghang.org">Hanghang Tong</a><sup>2,*</sup>,
   <a href="https://hunterhector.github.io">Zhengzhong Liu</a><sup>1,*</sup>,
   <a href="https://s-sahoo.github.io"><b>Subham Sekhar Sahoo</b></a><sup>1,*</sup>
@@ -17,7 +19,8 @@ Improved Training Recipes for Diffusion-augmented LLMs
 <p align="center">
   <sup>1</sup>Institute of Foundation Models&nbsp;&nbsp;&nbsp;
   <sup>2</sup>University of Illinois Urbana-Champaign&nbsp;&nbsp;&nbsp;
-  <sup>3</sup>KAIST
+  <sup>3</sup>KAIST&nbsp;&nbsp;&nbsp;
+  <sup>4</sup>Harvard University
   <br>
   <sup>*</sup>Corresponding authors
 </p>
@@ -34,17 +37,17 @@ We introduce `Uno-Plus`, scaling lossless diffusion speculative decoding across 
 - **Acceptance Length Improvement**: A lightweight causal head and confidence head trained with self-generated rollouts.
 - **Draft Overhead Reduction**: Skip-layer LoRA and asymmetric draft-only INT4 quantization.
 
-Together, these designs deliver **stable acceleration and state-of-the-art speedups** across context lengths and serving concurrencies.
+Together, these designs deliver **stable acceleration** across context lengths and serving concurrencies, ahead of DFlash2 and DSpine under heavy load on Qwen3.8-27B.
 
 In this repo, we release the code for:
 - **Training**
   - A distributed **Uno** training pipeline based on **xLLM** with multi-node Slurm launchers (*Megatron version coming soon*).
-  - End-to-end, ready-to-use recipes (from data generation to training) to turn both **dense** and **MoE / MoVA** [K2-series](#models) models into Uno models (*Qwen-series recipes coming soon*).
+  - Ready-to-use recipes for data preparation and training that turn both **dense** and **MoE / MoVA** [K2-series](#models) models into Uno models (*Qwen-series recipes coming soon*).
 - **Inference**
   - A unified SGLang inference engine ([`sglang`](#inference-engine)) for the Uno algorithm, supporting all Uno models.
-  - Tailored Uno system optimizations (fused MoE/MoVA LoRA kernels and draft-only INT4 quantization) for **SOTA serving throughput**.
+  - Tailored Uno system optimizations (fused MoE/MoVA LoRA kernels and draft-only INT4 quantization) for **higher serving throughput**.
 - **Evaluation**
-  - Transparent and easy-to-use evaluation pipelines for generation accuracy and acceptance length (TPF).
+  - Transparent and easy-to-use evaluation pipelines for generation accuracy and acceptance length (AL; 2 x tokens per forward).
 
 We also open-source all [**Uno-Plus**](https://huggingface.co/collections/IFM/uno-plus) trained **K2-series** models. Feel free to try them out for blazing-fast, lossless inference!
 
@@ -152,14 +155,14 @@ ls "$INC"/cusparse.h "$INC"/cublas_v2.h "$INC"/nvtx3 >/dev/null
 <details>
 <summary><b>(Optional) FlashAttention-3</b></summary>
 
-FlashAttention-3 (Hopper) is optional. Training launchers automatically probe for `flash_attn_3` and set `ENABLE_FLASH_ATTENTION_3=TRUE` only when its kernels load; do not export `ENABLE_FLASH_ATTENTION_3=TRUE` manually unless `flash_attn_3` is installed.
+FlashAttention-3 (Hopper) is optional. The MoVA and K2-Horizon-375B launchers probe for `flash_attn_3` and set `ENABLE_FLASH_ATTENTION_3=TRUE` only when its kernels load; do not export `ENABLE_FLASH_ATTENTION_3=TRUE` manually unless `flash_attn_3` is installed.
 
 </details>
 
 <details>
 <summary><b>(Optional) Slurm setup</b></summary>
 
-The per-model `train.sh` launchers in [`scripts/`](/scripts) leave cluster-specific routing directives (`--account`, `--partition`, `--qos`) unset so you can pass them directly on the `sbatch` command line. Two scripts carry our cluster's values instead and need them overridden the same way: [`scripts/build_env.sbatch`](/scripts/build_env.sbatch) and [`scripts/mova-36b/train_16node.sbatch`](/scripts/mova-36b/train_16node.sbatch) (command-line flags take precedence over `#SBATCH` lines):
+The per-model `train.sh` launchers in [`scripts/`](/scripts) leave cluster-specific routing directives (`--account`, `--partition`, `--qos`) unset so you can pass them directly on the `sbatch` command line. The same applies to [`scripts/build_env.sbatch`](/scripts/build_env.sbatch) and [`scripts/mova-36b/train_16node.sbatch`](/scripts/mova-36b/train_16node.sbatch):
 
 ```shell
 sbatch \
@@ -177,7 +180,7 @@ sbatch \
 ```text
 uno-plus/
 ├── scripts/               # Start here. Every launcher, one folder per model.
-│   ├── env.sh             # the environment every launcher sources
+│   ├── env.sh             # training environment setup (source it before launching)
 │   ├── build_env.sbatch   # builds that environment
 │   ├── serve.sh           # start the engine on an exported base + adapter
 │   ├── eval/              # the accuracy-suite jobs behind every eval.sh
@@ -186,7 +189,7 @@ uno-plus/
 │   └── k2h-375b/
 │       ├── train.sh       # the full Slurm training recipe for this model
 │       ├── serve.sh       # serve.sh above, with this model's server flags
-│       ├── eval.sh        # run the eight-benchmark suite against that server
+│       ├── eval.sh        # run the benchmark suite against that server (12 benchmarks for the dense K2-Horizon models)
 │       ├── eval.env       # this model's server and client settings for eval.sh
 │       └── README.md      # this model's recipe, nodes, and eval config
 ├── xllm/                  # The training framework: FSDP, TP/CP, MoE/MoVA, LoRA, kernels;
@@ -194,7 +197,7 @@ uno-plus/
 │                          #   `python -m xllm.eval` evaluates a DCP checkpoint;
 │                          #   `xllm/bridges/` converts and exports checkpoints (HF <-> xLLM);
 │                          #   `xllm/data/prep/` turns rollouts into Arrow training shards
-├── evaluation/            # The eight-benchmark accuracy suite (Python), its graders and data
+├── evaluation/            # The served benchmark suite (Python), its graders and data builders
 ├── sglang/                # The SGLang inference engine, vendored in-tree
 ├── docs/                  # Arrow conversion, launcher, and reproduction guides
 ├── train_dense.py         # Training entry point: dense K2-Horizon (0.9B / 3.7B / 7B)
@@ -326,15 +329,17 @@ torchrun --nproc_per_node=8 -m xllm.eval \
 
 ### 2. Served benchmark evaluation (`SGLang`)
 
-Evaluate accuracy and acceptance length (TPF) across eight benchmarks (AIME-26, GPQA-Diamond, GSM8K, HumanEval, IFEval, MATH500, MBPP, and MMLU-Pro) against SGLang servers that `eval.sh` starts itself; the run is graded automatically when generation finishes. Benchmark data ships in [`evaluation/data/`](/evaluation/data), so runs require no external downloads:
+For the dense K2-Horizon models, evaluate accuracy and acceptance length across twelve benchmarks (AIME-24/25/26, GPQA, GPQA-Diamond, GSM8K, HumanEval, IFEval, LiveCodeBench v6, MATH500, MBPP, and MMLU-Pro) against SGLang servers that `eval.sh` starts itself; the run is graded automatically when generation finishes. Most benchmark data ships in [`evaluation/data/`](/evaluation/data). GPQA and LiveCodeBench are built on first use from their pinned public sources; GPQA is gated, so accept its terms on the [Hugging Face Hub](https://huggingface.co/datasets/Idavidrein/gpqa) and run `huggingface-cli login` first:
 
 ```shell
 export UNO_EVAL_ROOT=/shared/scratch/uno-eval    # runs, logs, caches; never $HOME
-export MODEL=<exported base> ADAPTER=<exported adapter>
+huggingface-cli download IFM/K2-Horizon-7B --local-dir ./K2-Horizon-7B
+huggingface-cli download IFM/K2-Horizon-7B-Uno-Plus --local-dir ./K2-Horizon-7B-Uno-Plus
+export MODEL=$PWD/K2-Horizon-7B ADAPTER=$PWD/K2-Horizon-7B-Uno-Plus
 
-bash scripts/k2h-7b/eval.sh uno 8 1             # 1 server node, Uno linear, block 8
+bash scripts/k2h-7b/eval.sh uno 8 1             # 1 server node, Uno-Plus linear, block 8
 bash scripts/k2h-7b/eval.sh ar  8 1             # the AR baseline, same questions
-python3 evaluation/scoring/scores.py k2h7b-b8
+python3 evaluation/scoring/scores.py k2h7b-b8 k2h7b   # once both runs finish
 ```
 
 See [`evaluation/README.md`](/evaluation/README.md) for custom server configurations, grading details, TPF tables, and throughput benchmark references.
@@ -344,7 +349,7 @@ See [`evaluation/README.md`](/evaluation/README.md) for custom server configurat
 ```bibtex
 @misc{unoplus2026,
       title={Uno-Plus: Improved Training Recipes for Diffusion-augmented LLMs},
-      author={Lingjie Chen and Chunsan Hong and Hanghang Tong and Zhengzhong Liu and Subham Sekhar Sahoo},
+      author={Lingjie Chen and Chunsan Hong and Ben Caffee and Jonathan Geuter and Hanghang Tong and Zhengzhong Liu and Subham Sekhar Sahoo},
       year={2026},
       howpublished={\url{https://github.com/MBZUAI-IFM/uno-plus}},
 }

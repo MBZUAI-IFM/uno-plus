@@ -21,17 +21,17 @@
 
 set -euo pipefail
 
-# Locate the duo3 checkout. Under sbatch, BASH_SOURCE is Slurm's spool copy
+# Locate the repository checkout. Under sbatch, BASH_SOURCE is Slurm's spool copy
 # of this script (/var/spool/slurmd/jobN/slurm_script), so fall back to the
 # submit directory (or its parent, for submissions from scripts/). An explicit
-# DUO3_ROOT wins over both and must be a valid checkout. (MOVA_SRC is not used:
+# REPO_ROOT wins over both and must be a valid checkout. (MOVA_SRC is not used:
 # an older env.sh exports it for a different checkout.)
-resolve_duo3_root() {
+resolve_repo_root() {
   local marker="xllm/training" candidate
-  if [[ -n "${DUO3_ROOT:-}" ]]; then
-    candidate="${DUO3_ROOT}"
+  if [[ -n "${REPO_ROOT:-}" ]]; then
+    candidate="${REPO_ROOT}"
     if [[ ! -d "${candidate}/${marker}" ]]; then
-      echo "DUO3_ROOT=${candidate} does not contain ${marker}" >&2
+      echo "REPO_ROOT=${candidate} does not contain ${marker}" >&2
       return 1
     fi
     (cd "${candidate}" && pwd)
@@ -44,11 +44,11 @@ resolve_duo3_root() {
       return
     fi
   done
-  echo "Cannot locate the duo3 checkout (no ${marker} next to this script" \
-    "or under SLURM_SUBMIT_DIR=${SLURM_SUBMIT_DIR:-unset}); set DUO3_ROOT" >&2
+  echo "Cannot locate the repository checkout (no ${marker} next to this script" \
+    "or under SLURM_SUBMIT_DIR=${SLURM_SUBMIT_DIR:-unset}); set REPO_ROOT" >&2
   return 1
 }
-DUO3_ROOT="$(resolve_duo3_root)"
+REPO_ROOT="$(resolve_repo_root)"
 : "${K2H_BASE_MODEL_DIR:?Set K2H_BASE_MODEL_DIR}"
 : "${K2H_TOKENIZER_DIR:?Set K2H_TOKENIZER_DIR}"
 : "${K2H_DATA_DIR:?Set K2H_DATA_DIR to the Arrow shard directory}"
@@ -69,7 +69,7 @@ K2H_CHECKPOINT_STEPS="${K2H_CHECKPOINT_STEPS:-}"
 K2H_RESUME="${K2H_RESUME:-false}"
 K2H_LOG_WANDB="${K2H_LOG_WANDB:-false}"
 # wandb entity/project. Auth comes from ~/.netrc or WANDB_API_KEY. Override to retarget a run.
-K2H_WANDB_ENTITY="${K2H_WANDB_ENTITY:-mbzuai-llm}"
+K2H_WANDB_ENTITY="${K2H_WANDB_ENTITY:-}"
 K2H_WANDB_PROJECT="${K2H_WANDB_PROJECT:-k2h375b-lora}"
 K2H_DRY_RUN="${K2H_DRY_RUN:-0}"
 # Block-size curriculum (MoVA recipe: staged 2 -> 4 -> 8).
@@ -116,7 +116,7 @@ if [[ -n "${SLURM_NTASKS:-}" && "${SLURM_NTASKS}" -ne "${WORLD}" ]]; then
 fi
 GA=$((GBS / (DP * MB)))
 
-export PYTHONPATH="${DUO3_ROOT}${PYTHONPATH:+:${PYTHONPATH}}"
+export PYTHONPATH="${REPO_ROOT}${PYTHONPATH:+:${PYTHONPATH}}"
 # xllm/modules/fused_ops/attention/flash.py hard-imports flash_attn_3._C whenever
 # ENABLE_FLASH_ATTENTION_3 is true, so an absent (Hopper-only) flash-attn-3
 # package would abort the run at import time. Probe with the same interpreter
@@ -172,11 +172,11 @@ if [[ "${K2H_LOG_WANDB}" == false ]]; then
 else
   export WANDB_MODE="${WANDB_MODE:-online}"
   # set +u: these are optional and must not abort the launcher
-  WANDB_ARGS="--wandb_entity ${K2H_WANDB_ENTITY} --wandb_project ${K2H_WANDB_PROJECT}"
+  WANDB_ARGS="${K2H_WANDB_ENTITY:+--wandb_entity ${K2H_WANDB_ENTITY} }--wandb_project ${K2H_WANDB_PROJECT}"
 fi
 
 command=(
-  "${MOVA_PYTHON}" -u "${DUO3_ROOT}/train_k2h375b.py"
+  "${MOVA_PYTHON}" -u "${REPO_ROOT}/train_k2h375b.py"
   --model k2moe-375B-a23B
   --base_model_dir "${K2H_BASE_MODEL_DIR}" --base_model_load_optimizer false
   --context_parallel_size 1 --model_parallel_size "${TP}" --fully_sharded_size "${FSDP}"
@@ -297,7 +297,7 @@ if [[ "${K2H_DRY_RUN}" == 1 ]]; then
 fi
 
 : "${SLURM_JOB_ID:?Submit with sbatch}"
-test -f "${DUO3_ROOT}/train_k2h375b.py"
+test -f "${REPO_ROOT}/train_k2h375b.py"
 test -f "${K2H_BASE_MODEL_DIR}/READY"
 test -d "${K2H_TOKENIZER_DIR}"
 test -d "${K2H_DATA_DIR}"
@@ -316,7 +316,7 @@ if [[ "${K2H_RESUME}" == false && -e "${K2H_SAVE_DIR}/config.json" ]]; then
   echo "Refusing to overwrite an existing training run: ${K2H_SAVE_DIR}" >&2
   exit 2
 fi
-cd "${DUO3_ROOT}"
+cd "${REPO_ROOT}"
 "${MOVA_PYTHON}" -c 'from xllm.data.iterator.mova_arrow import MoVAArrowIterator; from xllm.modules.multihead_attention import HybridFlashFlexMask'
 mkdir -p "${K2H_SAVE_DIR}"
 

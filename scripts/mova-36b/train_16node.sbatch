@@ -5,17 +5,16 @@
 # behind each is listed below.
 #
 # CONFIG Provenance:
-#   16 nodes            BUG 1: 16-node dump AND resume both pass (job 2580073,
-#                       RESUME PASSED, loss 1.578 -> 1.536 -> 1.503).
+#   16 nodes            BUG 1: 16-node dump AND resume both pass.
 #   fixed_padded=0      Padding fix: 89.6 -> 48.0 s/step at 4 nodes (1.87x),
 #                       loss parity to 2e-4, zero rows truncated.
 #   save_base_weights   FALSE (LoRA-only, 21 GB vs 161 GB per checkpoint). The old
 #     =false            resume "collapse" (loss 1.578 -> 0.074) was resume never
 #                       loading the base model; fixed in xllm/training/mova.py
-#                       and validated by jobs 2580397/2580425 (resumed losses match
+#                       and validated by test runs (resumed losses match
 #                       the uninterrupted run exactly). Override PROD_SAVE_BASE_WEIGHTS.
 #   layerwise_ckpt_     3, the default. interval=1 OOMs: peak 129 GB vs 75.5 GB,
-#     skip_interval=3   one rank raised OutOfMemory (job 2580028).
+#     skip_interval=3   one rank raised OutOfMemory.
 #   MB=1, GBS=128       MB=2 thrashes the allocator at 140.2/141.0 GB. Raising
 #                       GBS via GA is arithmetically neutral (rows/s invariant).
 #   --mem=1500G         NOT --mem=0. That leaves SLURM_MEM_PER_NODE=65536 and
@@ -24,10 +23,10 @@
 #   dump_freq=36        Was 12 (proven at 16 nodes) but each 161 GB full dump
 #                       costs ~45 s, ~15% of wall clock at 12. 36 -> ~13 min between
 #                       checkpoints, ~5% overhead. Override with PROD_DUMP_FREQ.
-#   nccl_timeout=1800   Job 2580194 died when two 7 GB optimizer writes stalled
+#   nccl_timeout=1800   A test run died when two 7 GB optimizer writes stalled
 #                       past torch's 10-min default; --nccl_timeout never reached
-#                       FSDP's DeviceMesh groups until the slurm.py fix (probe
-#                       job 2580393). Override with PROD_NCCL_TIMEOUT.
+#                       FSDP's DeviceMesh groups until the slurm.py fix.
+#                       Override with PROD_NCCL_TIMEOUT.
 #
 # MOVA_SAVE_DIR is deliberately STABLE (not timestamped like the probes) so that
 # relaunching with MOVA_RESUME=true picks up the latest checkpoint. That is the
@@ -58,9 +57,8 @@ H="${PROD_HOME:-$HOME}"
 export FIXED_PAD=0
 export SAVE_BASE_WEIGHTS="${PROD_SAVE_BASE_WEIGHTS:-false}"
 # DCP optimizer: every rank writes ~1/16 of each LoRA tensor's Adam state instead of
-# ranks 0/1 writing one 7 GB file (the write that stalled job 2580194). Resume
-# autodetects the saved format, so this can switch on mid-run (job 2580454: LoRA-only
-# dump 20-22 s vs 36-37 s at 4 nodes, exact loss match on DCP resume).
+# ranks 0/1 writing one 7 GB file (the write that stalled a test run). Resume
+# autodetects the saved format, so this can switch on mid-run.
 export DCP_FOR_OPTIMIZER="${PROD_DCP_FOR_OPTIMIZER:-true}"
 # Persistent per-rank torch.compile cache so restarts reuse compiled kernels.
 export MOVA_COMPILE_CACHE_DIR="${PROD_COMPILE_CACHE_DIR:-$H/runs/prod-16node-compile-cache}"
@@ -68,7 +66,7 @@ export EMPTY_CACHE_FREQ=30
 export RESHARD_AFTER_FORWARD=true
 export LAYERWISE_SKIP_INTERVAL=3
 # Trainer speedups (PROD_FAST=1, default): ~2x step time at this shape (10.87 -> 5.51 s/step,
-# 16-node jobs 2674805/2675782), checkpoint saves 37-48 s -> 7-12 s, peak 132.5 GB (vs 118.5 GB)
+# 16-node test runs), checkpoint saves 37-48 s -> 7-12 s, peak 132.5 GB (vs 118.5 GB)
 # at the data's worst-case steps, exact resume. Not bit-identical to PROD_FAST=0 (grouped-GEMM
 # and reduction order), loss within the run-to-run spread of a single bit-exact change.
 # PROD_FAST=0 reproduces the 9375-step run's settings.
@@ -97,7 +95,7 @@ export MOVA_LOG_WANDB=true
 # W&B cloud (api.wandb.ai). Optionally read an API key file if present so ~/.netrc is untouched.
 WANDB_KEY_FILE="${PROD_WANDB_KEY_FILE:-$H/.config/wandb/api.key}"
 if [[ -r "$WANDB_KEY_FILE" ]]; then export WANDB_API_KEY="$(<"$WANDB_KEY_FILE")"; fi
-export MOVA_WANDB_ENTITY="${PROD_WANDB_ENTITY:-mbzuai-llm}"
+export MOVA_WANDB_ENTITY="${PROD_WANDB_ENTITY:-}"
 export MOVA_WANDB_PROJECT="${PROD_WANDB_PROJECT:-dllms}"
 
 say() { echo "[$(date -u +%H:%M:%S)] $*"; }
@@ -119,7 +117,7 @@ nvidia-smi --query-gpu=name,memory.total --format=csv,noheader | head -2
 cd "$REPO" || exit 1
 say "=== starting ==="
 # Keep the FULL launcher output: with 128 ranks the SIGTERM/kill lines alone exceed
-# 400 lines, and a `tail -400` hid the root error of job 2586212.
+# 400 lines, and a `tail -400` hid the root error of a test run.
 FULL_LOG="$H/logs/mova-train-16node-${SLURM_JOB_ID}.full.log"
 bash scripts/mova-36b/train.sh > "$FULL_LOG" 2>&1
 rc=$?

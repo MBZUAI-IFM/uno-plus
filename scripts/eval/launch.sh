@@ -57,6 +57,15 @@ elif [[ $MODE == uno ]]; then RUN=$SETTING-b$BLOCK
 else echo "MODE must be uno or ar, got $MODE" >&2; exit 2; fi
 export BENCHMARKS=${BENCHMARKS:-"aime26 gpqa_diamond gsm8k humaneval ifeval math500 mbpp mmlu_pro"}
 export SETTING MODE BLOCK RUN EVAL_ENV WAIT_FOR_SERVERS=${WAIT_FOR_SERVERS:-14400}
+# GPQA and LiveCodeBench are not redistributed here: build any missing benchmark file from its pinned public
+# source before submitting (needs network; GPQA is gated on the Hugging Face Hub).
+if [[ "${UNO_DRY_RUN:-0}" != "1" ]]; then
+  # shellcheck disable=SC2086
+  (cd "$UNO_REPO" && PYTHONPATH=$UNO_REPO python3 -m evaluation.data $BENCHMARKS) || {
+    echo "benchmark data preparation failed. GPQA needs access to https://huggingface.co/datasets/Idavidrein/gpqa" >&2
+    echo "(accept its terms, then 'huggingface-cli login'), or leave gpqa / gpqa_diamond out of BENCHMARKS." >&2
+    exit 2; }
+fi
 
 RUN_DIR=$UNO_EVAL_ROOT/runs/$RUN
 mkdir -p $RUN_DIR/servers $LOGS

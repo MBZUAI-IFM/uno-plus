@@ -24,7 +24,7 @@ PAD_LABEL = -100
 class ArrowIterator(DataIterator):
     """
     Streams pre-tokenized arrow shards, yields Batch(x, y, mask) compatible
-    with duo3's training loop.
+    with the training loop.
 
     Shard assignment mirrors JSONLIterator:
       - world_size >= num_shards : multiple ranks share one shard (interleaved rows)
